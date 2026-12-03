@@ -3,7 +3,7 @@
 Android-TV-Rumble-Client (ersetzt die unbrauchbare offizielle App).
 Gebaut auf dem Cumiland-Code (Android 12/Google TV, Sony Bravia
 armeabi-v7a). Manuelles Toolchain-Build (kein Gradle).
-Repo: Habermann76/Rumbland (sobald angelegt). Package: `com.rumbland`.
+Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 
 ## Build & Deploy
 
