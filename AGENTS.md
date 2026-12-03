@@ -1,0 +1,110 @@
+# Rumbland – verbindliche Arbeitsregeln für alle KI-Modelle
+
+Android-TV-Rumble-Client (ersetzt die unbrauchbare offizielle App).
+Gebaut auf dem Cumiland-Code (Android 12/Google TV, Sony Bravia
+armeabi-v7a). Manuelles Toolchain-Build (kein Gradle).
+Repo: Habermann76/Rumbland (sobald angelegt). Package: `com.rumbland`.
+
+## Build & Deploy
+
+- **Build:** `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1`
+  (aapt2 → javac → d8 via @argfile → zip → zipalign → debug sign).
+  Classpath: `android.jar;app\libs\aar-x\classes;app\libs\media3-all.jar`.
+  d8 MUSS ueber `java -cp d8.jar com.android.tools.r8.D8 @d8.args`
+  laufen (cmd-Limit 8191 Zeichen sonst "Zeile zu lang").
+- **Install:** `adb -s 192.168.8.120:5555 install -r Rumbland.apk`
+  danach `am force-stop com.rumbland` + Neustart (sonst alte Version).
+- **Start:** `adb shell am start -n com.rumbland/.MainActivity`
+- **UI-Inspection:** `uiautomator dump` + `input keyevent` (20=DOWN,
+  21=UP, 22=LEFT, 19=RIGHT? — Achtung: 19=UP,20=DOWN,21=LEFT,22=RIGHT,
+  23=CENTER/OK, 4=BACK). `input text` nutzt %s fuer Leerzeichen,
+  %-Escapes werden NICHT dekodiert ("WWE%20Raw" landet literal!).
+- **Logs:** `adb logcat | grep -i rumbland`
+
+## Architektur
+
+- `MainActivity` — Kachel-Menue: Suche, Live, Empfohlen, Kategorien,
+  Abos/Following/WatchLater (login), Favoriten, Shorts, Einstellungen,
+  Anmelden.
+- `SearchActivity` — Sofort-Suche (450ms Debounce) → `media.search`
+  Videos + `video_collection.search` Kanaele (Horizontal-Leiste).
+  EXTRA "q" startet mit vorgegebenem Begriff (Kategorien-Shortcuts).
+- `GridActivity` — generischer Browser, Modi via Intent "mode":
+  live, featured, pills, collection, channel, subs, following,
+  watchlater, favorites, shorts. Pagination per onScroll (<8 Rest).
+  OK = Play; **OK lange druecken (>550ms) = Kontextmenue**
+  (Abspielen/Kanal/Folgen/Favorit/WatchLater).
+- `PlayerActivity` — `media.details` → Qualitaets-Dialog (mp4
+ preferred, HLS fallback) → ExoPlayer. DPAD links/rechts = ±10s,
+  CENTER = Play/Pause, BACK = Schluss.
+- `LoginActivity` — `user.get_salts` → `RumbleHash.loginHashes`
+  (MD5Ex-Port, verifiziert) → `user.login` → Session-Cookie `u_s`.
+- `SettingsActivity` — Proxy-Tunnel an/aus, Rotieren, Auto-Modus
+  (off/proxy/vpn), Auto-Land, OVPN-Profile (OpenVPN-App AIDL).
+- `RumbleApi` — service.php-Client. `call()`=GET, `post()`=Form-Body.
+  **GeoBlock-Erkennung:** HTTP 403/451/CF-Challenge →
+  `GeoBlockedException` + `lastBlock`; `api=7`-Fallback in
+  `videoDetails` (neuere Videos nur als HLS).
+- `GeoAuto.ensureTunnel` — bei Geo-Block: Proxy-Tunnel starten
+  (VpnService.prepare → Consent nötig beim ersten Mal) + Retry.
+- `Store` — SharedPreferences "rumbland": Session, Favoriten (JSON),
+  letzte Suchen, Qualitäts-Wunsch. `Store.init(ctx)` in jeder
+  Activity.onCreate VOR Nutzung.
+- `V` — Video-Modell + tolerante Parser (`fromMedia` für
+  media.search/details/subscription_feed, `fromCollection` für
+  video_collection-Items ohne streams/by).
+- `ImageLoader` — LruCache 24MB + 4-Thread-Pool.
+- `TvCursor` — Downloader-Mauszeiger (MENU-Taste).
+- Portierte Cumiland-Infrastruktur: `ProxyManager` (Free-Proxy-Pool,
+  SOCKS5/HTTP, Countries, Custom), `ProxyVpnService` (VpnService →
+  TUN → LocalSocksRelay → Remote-Proxy; hev-socks5-tunnel.aar),
+  `LocalSocksRelay`, `AutoGeo` (Modi off/proxy/vpn/opal,
+  Länder any/us/de/nl/gb/fr), `OvpnManager` (de.blinkt.openvpn
+  AIDL unter app/src/de/blinkt/openvpn/api). **VPN routet ALLEN
+  Traffic automatisch** — RumbleApi braucht keinen Proxy-Code.
+
+## Rumble-API (service.php?name=<method>)
+
+- `media.search&query=&limit=&offset=` → data.items[] (videos[]
+  mit mp4-Qualitäten, by{} = Kanal mit synthetic_id)
+- `media.details&id=<fid>` → data mit videos[] + by; **api=7**
+  liefert HLS für neuere Videos (Default liefert data:null!)
+- `video_collection.videos&id=<_c…|_u…|_synthetic>&limit=&offset=`
+  → Kanal-/User-Videos (items leichtgewichtig: id=fid, permalink_id,
+  KEIN by, KEIN streams → per media.details nachladen)
+- `video_collection.live&front=live&limit=&offset=` → Live-Items
+- `video_collection.featured` → data.items[] = KANÄLE (id=_c…,
+  type=channel, followed-Flag)
+- `video_collection.search&query=` → Kanaele/Collections
+  (id=_c…/_u…, slug, type)
+- `video_collection.pills` → data.collections[] (NUMERISCHE ids —
+  site-collections sind per video_collection.videos NICHT abrufbar!
+  → als Such-Shortcuts nutzen)
+- `category.list` → data.items[] mit slug; `category.videos` liefert
+  aktuell IMMER leer (Parameter-Problem, ungelöst)
+- `shorts.feed`, `search.autocomplete`
+- Auth (POST form): `user.get_salts`→data.salts[] (Array!),
+  `user.login`→data.session, Cookie `u_s=<session>` bei allen Calls
+- `user.subscribe` → Query `api=2`, Form: slug/type(channel|user)/
+  action(subscribe|unsubscribe); slug = URL-Segment (/c/X → X)
+- `playlist.add_video`/`delete_video` → playlist_id=watch-later,
+  video_id=<fid>; `playlist.get&playlist_id=watch-later` (ungetestet)
+- `user.subscription_feed&api=7&limit&offset&options=video.full`
+- `user.following_list` (401 ohne Login; Response-Shape unbekannt)
+- **KEIN Cloudflare auf service.php** — Kodi-Addon Scraped HTML,
+  wir nicht. Website rumble.com hat CF-Challenge → WebScrape
+  aktuell NICHT implementiert (Streams gibt's eh nur via API).
+
+## Bekannte Fallen / Offene Punkte
+
+- `category.videos` liefert leer — Kategorie-Browse evtl. über
+  WebScrape oder andere Endpoint-Variante nachrüsten.
+- `playlist.get` für Watch-Later-Liste ungetestet (Kodi scrapped
+  HTML /playlists/watch-later — ggf. HTML-Fallback nötig).
+- `user.following_list` Response-Shape unbekannt — Parser tolerant.
+- Login/Subscribe/Playlist nur mit echtem Account getestetbar.
+- Google-Login (OAuth) nicht implementiert — nur user/pass.
+- Offizielle Rumble-APK ist Phone-only (16:9-Verzerrung auf ATV) —
+  nicht als Referenz nutzbar.
+- Video ohne streams: `is_processing` oder nur-HLS — api=7-Fallback
+  in videoDetails abgedeckt; Player zeigt Fehler + retry.

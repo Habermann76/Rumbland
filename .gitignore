@@ -1,0 +1,4 @@
+android-sdk/
+out/
+*.apk
+*.keystore
