@@ -61,7 +61,7 @@ public class SearchActivity extends Activity {
         searchBar.setOrientation(LinearLayout.HORIZONTAL);
         searchBar.setGravity(Gravity.CENTER_VERTICAL);
         input = new EditText(this);
-        input.setHint("Suchen auf Rumble... (z.B. WWE, WWE Raw, Cody Rhodes)");
+        input.setHint(Lang.t(SearchActivity.this, "s.hint"));
         input.setHintTextColor(Color.GRAY);
         input.setTextColor(Color.WHITE);
         input.setTextSize(18);
@@ -75,7 +75,7 @@ public class SearchActivity extends Activity {
         searchBar.addView(input, ilp);
 
         TextView go = new TextView(this);
-        go.setText("Suchen");
+        go.setText(Lang.t(SearchActivity.this, "s.go"));
         go.setTextColor(Color.BLACK);
         go.setTextSize(16);
         go.setGravity(Gravity.CENTER);
@@ -137,8 +137,8 @@ public class SearchActivity extends Activity {
 
         // Letzte Suchen als Chips? -> Statuszeile zeigt Hinweis
         statusTxt.setText(Store.get(this).recentSearches().isEmpty()
-                ? "Suchbegriff eingeben - Ergebnisse erscheinen automatisch"
-                : "Zuletzt: " + Store.get(this).recentSearches().get(0));
+                ? Lang.t(SearchActivity.this, "s.empty")
+                : Lang.t(SearchActivity.this, "s.last") + Store.get(this).recentSearches().get(0));
         // Vorgegebenen Suchbegriff (z.B. aus Kategorien)
         String q0 = getIntent().getStringExtra("q");
         if (q0 != null && q0.length() > 1) {
@@ -177,7 +177,7 @@ public class SearchActivity extends Activity {
         lastQuery = q.trim();
         geoRetries = 0;
         Store.get(this).addRecentSearch(lastQuery);
-        statusTxt.setText("Suche: " + lastQuery + " ...");
+        statusTxt.setText(Lang.t(SearchActivity.this, "s.searching") + lastQuery + " ...");
         io.execute(new Runnable() {
             public void run() {
                 try {
@@ -217,7 +217,7 @@ public class SearchActivity extends Activity {
                             V w = videos.get(i);
                             if (!w.isLive) RumbleApi.warmDetails(w.fid);
                         }
-                        statusTxt.setText(videos.size() + " Videos, " + channels.size() + " Kanaele fuer \"" + lastQuery + "\"");
+                        statusTxt.setText(videos.size() + Lang.t(SearchActivity.this, "common.videos") + ", " + channels.size() + Lang.t(SearchActivity.this, "s.channels") + lastQuery + "\"");
                     }});
                 } catch (Exception e) {
                     if (e instanceof RumbleApi.GeoBlockedException && geoRetries < 2) {
@@ -230,8 +230,8 @@ public class SearchActivity extends Activity {
                     }
                     final String msg = e.getMessage();
                     ui.post(new Runnable() { public void run() {
-                        statusTxt.setText("Fehler: " + (msg == null ? "unbekannt" : msg)
-                                + (e instanceof RumbleApi.GeoBlockedException ? " (Geo-Block - Proxy in den Einstellungen)" : ""));
+                        statusTxt.setText(Lang.t(SearchActivity.this, "common.error") + (msg == null ? Lang.t(SearchActivity.this, "common.unknown") : msg)
+                                + (e instanceof RumbleApi.GeoBlockedException ? Lang.t(SearchActivity.this, "s.geoblock") : ""));
                     }});
                 }
             }
@@ -271,7 +271,7 @@ public class SearchActivity extends Activity {
 
     private void openChannel(V c) {
         if (c.channelCollId == null || c.channelCollId.isEmpty()) {
-            Toast.makeText(this, "Kanal-ID fehlt", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(SearchActivity.this, "common.channelid"), Toast.LENGTH_SHORT).show();
             return;
         }
         Intent i = new Intent(this, GridActivity.class);

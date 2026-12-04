@@ -103,7 +103,7 @@ public class TvCursor {
             pointer.x = decor.getWidth() / 2f;
             pointer.y = decor.getHeight() / 2f;
             pointer.invalidate();
-            Toast.makeText(activity, "Maus an - OK klickt, MENU/BACK aus", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, Lang.t(activity, "common.mouse"), Toast.LENGTH_SHORT).show();
         }
     }
 

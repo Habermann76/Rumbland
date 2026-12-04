@@ -45,30 +45,30 @@ public class LoginActivity extends Activity {
         root.setPadding(80, 60, 80, 60);
 
         TextView title = new TextView(this);
-        title.setText("Rumble Login");
+        title.setText(Lang.t(this, "l.title"));
         title.setTextColor(Brand.GREEN);
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("Fuer Abos, Watch Later & Follow");
+        hint.setText(Lang.t(this, "l.hint"));
         hint.setTextColor(Color.GRAY);
         hint.setTextSize(15);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, 8, 0, 40);
         root.addView(hint);
 
-        userInput = field("Benutzername / E-Mail");
+        userInput = field(Lang.t(this, "l.user"));
         root.addView(userInput);
 
-        passInput = field("Passwort");
+        passInput = field(Lang.t(this, "l.pass"));
         passInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         passInput.setImeOptions(EditorInfo.IME_ACTION_DONE);
         root.addView(passInput);
 
         loginBtn = new Button(this);
-        loginBtn.setText("Anmelden");
+        loginBtn.setText(Lang.t(this, "l.login"));
         loginBtn.setTextSize(18);
         loginBtn.setBackgroundColor(Brand.GREEN);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -79,7 +79,7 @@ public class LoginActivity extends Activity {
         root.addView(loginBtn, bp);
 
         Button codeBtn = new Button(this);
-        codeBtn.setText("Per Code anmelden (empfohlen)");
+        codeBtn.setText(Lang.t(this, "l.pair"));
         codeBtn.setTextSize(16);
         codeBtn.setBackgroundColor(Brand.INPUT);
         codeBtn.setTextColor(Brand.GREEN);
@@ -97,7 +97,7 @@ public class LoginActivity extends Activity {
         pairPanel.setVisibility(View.GONE);
 
         TextView pairHint = new TextView(this);
-        pairHint.setText("Oeffne auf Handy oder PC:\nrumble.com/pair");
+        pairHint.setText(Lang.t(this, "l.pair.hint"));
         pairHint.setTextColor(Color.WHITE);
         pairHint.setTextSize(20);
         pairHint.setGravity(Gravity.CENTER);
@@ -111,7 +111,7 @@ public class LoginActivity extends Activity {
         pairPanel.addView(pairCodeTxt);
 
         TextView pairSub = new TextView(this);
-        pairSub.setText("Code eingeben und warten...");
+        pairSub.setText(Lang.t(this, "l.pair.wait"));
         pairSub.setTextColor(Color.GRAY);
         pairSub.setTextSize(15);
         pairSub.setGravity(Gravity.CENTER);
@@ -119,7 +119,7 @@ public class LoginActivity extends Activity {
         pairPanel.addView(pairSub);
 
         Button pairCancel = new Button(this);
-        pairCancel.setText("Abbrechen");
+        pairCancel.setText(Lang.t(this, "common.cancel"));
         pairCancel.setTextSize(15);
         pairCancel.setBackgroundColor(Brand.INPUT);
         pairCancel.setTextColor(Color.WHITE);
@@ -164,17 +164,17 @@ public class LoginActivity extends Activity {
         final String u = userInput.getText().toString().trim();
         final String p = passInput.getText().toString();
         if (u.isEmpty() || p.isEmpty()) {
-            statusTxt.setText("Bitte Benutzername und Passwort eingeben");
+            statusTxt.setText(Lang.t(this, "l.needfields"));
             return;
         }
         loginBtn.setEnabled(false);
-        statusTxt.setText("Login laeuft...");
+        statusTxt.setText(Lang.t(this, "l.running"));
         io.execute(new Runnable() {
             public void run() {
                 try {
                     RumbleApi.get().login(u, p);
                     ui.post(new Runnable() { public void run() {
-                        Toast.makeText(LoginActivity.this, "Angemeldet als " + u, Toast.LENGTH_LONG).show();
+                        Toast.makeText(LoginActivity.this, Lang.t(LoginActivity.this, "l.loggedin") + u, Toast.LENGTH_LONG).show();
                         finish();
                     }});
                 } catch (Exception e) {
@@ -182,7 +182,7 @@ public class LoginActivity extends Activity {
                     android.util.Log.w("Rumbland", "login failed", e);
                     ui.post(new Runnable() { public void run() {
                         loginBtn.setEnabled(true);
-                        statusTxt.setText("Login fehlgeschlagen: " + msg);
+                        statusTxt.setText(Lang.t(LoginActivity.this, "l.failed") + msg);
                     }});
                 }
             }
@@ -197,7 +197,7 @@ public class LoginActivity extends Activity {
         loginBtn.setVisibility(View.GONE);
         pairPanel.setVisibility(View.VISIBLE);
         pairCodeTxt.setText("...");
-        statusTxt.setText("Pairing-Code wird angefordert...");
+        statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.req"));
         pairing = true;
         String deviceId = android.provider.Settings.Secure.getString(
                 getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
@@ -222,13 +222,13 @@ public class LoginActivity extends Activity {
                         pairCode = code;
                         pairCodeTxt.setText(code);
                         pairDeadline = System.currentTimeMillis() + duration;
-                        statusTxt.setText("Warte auf Bestaetigung auf rumble.com/tv ...");
+                        statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.waittv"));
                         ui.postDelayed(pairPoll, interval);
                     }});
                 } catch (Exception e) {
                     ui.post(new Runnable() { public void run() {
                         pairing = false;
-                        statusTxt.setText("Fehler: " + e.getMessage());
+                        statusTxt.setText(Lang.t(LoginActivity.this, "common.error") + e.getMessage());
                         stopPairing();
                     }});
                 }
@@ -240,7 +240,7 @@ public class LoginActivity extends Activity {
         public void run() {
             if (!pairing || pairCode == null) return;
             if (System.currentTimeMillis() > pairDeadline) {
-                statusTxt.setText("Code abgelaufen - bitte erneut versuchen");
+                statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.expired"));
                 pairCodeTxt.setText("--");
                 pairing = false;
                 return;
@@ -254,24 +254,24 @@ public class LoginActivity extends Activity {
                             if (!pairing) return;
                             if ("success".equalsIgnoreCase(st)) {
                                 pairing = false;
-                                statusTxt.setText("Angemeldet als " + RumbleApi.get().username);
+                                statusTxt.setText(Lang.t(LoginActivity.this, "l.loggedin") + RumbleApi.get().username);
                                 Toast.makeText(LoginActivity.this,
-                                        "Angemeldet als " + RumbleApi.get().username,
+                                        Lang.t(LoginActivity.this, "l.loggedin") + RumbleApi.get().username,
                                         Toast.LENGTH_LONG).show();
                                 finish();
                             } else if ("incomplete".equalsIgnoreCase(st)) {
-                                statusTxt.setText("Warte auf Bestaetigung ... (" + code + ")");
+                                statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.waiting") + code + ")");
                                 ui.postDelayed(pairPoll, 5000);
                             } else {
                                 pairing = false;
-                                statusTxt.setText("Login abgelehnt: " + st);
+                                statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.denied") + st);
                             }
                         }});
                     } catch (Exception e) {
                         android.util.Log.w("Rumbland", "pairing verify failed", e);
                         ui.post(new Runnable() { public void run() {
                             if (!pairing) return;
-                            statusTxt.setText("Verbindungsfehler, neuer Versuch ... (" + e.getMessage() + ")");
+                            statusTxt.setText(Lang.t(LoginActivity.this, "l.pair.retry") + e.getMessage() + ")");
                             ui.postDelayed(pairPoll, 5000);
                         }});
                     }

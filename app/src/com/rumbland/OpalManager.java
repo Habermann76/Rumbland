@@ -223,13 +223,13 @@ public class OpalManager {
         }
         if (last != null) throw last;
         String pw = sp(ctx).getString(K_PASS, "");
-        if (pw.isEmpty()) throw new Exception("Opal-Passwort nicht gesetzt");
+        if (pw.isEmpty()) throw new Exception(Lang.t("opal.nopw"));
 
         JSONObject ch = rpc("challenge", new JSONObject().put("username", "root"));
         int alg = ch.optInt("alg", 5);
         String salt = ch.optString("salt", "");
         String nonce = ch.optString("nonce", "");
-        if (alg != 5) throw new Exception("Opal: nur sha256-crypt (alg 5) unterstuetzt, Router hat alg " + alg);
+        if (alg != 5) throw new Exception(Lang.t("opal.alg") + alg);
 
         String crypt = Sha256Crypt.crypt5(pw, salt);
         String hashMethod = ch.optString("hash-method", "sha256");
@@ -239,7 +239,7 @@ public class OpalManager {
         JSONObject lr = rpc("login", new JSONObject()
                 .put("username", "root").put("hash", hash));
         sid = lr.optString("sid", "");
-        if (sid.isEmpty()) throw new Exception("Opal-Login ohne sid");
+        if (sid.isEmpty()) throw new Exception(Lang.t("opal.nosid"));
         sidAt = System.currentTimeMillis();
     }
 

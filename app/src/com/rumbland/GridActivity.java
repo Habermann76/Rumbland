@@ -85,7 +85,7 @@ public class GridActivity extends Activity {
         if ((mode.equals("channel") || mode.equals("collection"))
                 && RumbleApi.get().loggedIn() && id != null && !id.isEmpty()) {
             followBtn = new Button(this);
-            followBtn.setText("Folgen");
+            followBtn.setText(Lang.t(this, "common.follow"));
             followBtn.setTextSize(15);
             followBtn.setBackgroundColor(Brand.INPUT);
             followBtn.setTextColor(Brand.GREEN);
@@ -171,16 +171,16 @@ public class GridActivity extends Activity {
     private String title() {
         if (name != null && !name.isEmpty()) return name;
         switch (mode) {
-            case "live": return "Live";
-            case "featured": return "Empfohlen";
-            case "pills": return "Kategorien";
-            case "collection": return id != null ? id : "Sammlung";
-            case "channel": return id != null ? id : "Kanal";
-            case "subs": return "Meine Abos";
-            case "following": return "Folge ich";
-            case "watchlater": return "Watch Later";
-            case "favorites": return "Favoriten";
-            case "shorts": return "Shorts";
+            case "live": return Lang.t(this, "g.live");
+            case "featured": return Lang.t(this, "g.featured");
+            case "pills": return Lang.t(this, "g.pills");
+            case "collection": return id != null ? id : Lang.t(this, "g.collection");
+            case "channel": return id != null ? id : Lang.t(this, "g.channel");
+            case "subs": return Lang.t(this, "g.subs");
+            case "following": return Lang.t(this, "g.following");
+            case "watchlater": return Lang.t(this, "g.watchlater");
+            case "favorites": return Lang.t(this, "g.favorites");
+            case "shorts": return Lang.t(this, "g.shorts");
             default: return mode;
         }
     }
@@ -203,7 +203,7 @@ public class GridActivity extends Activity {
 
     private void loadPage() {
         loading = true;
-        statusTxt.setText("Lade...");
+        statusTxt.setText(Lang.t(this, "common.loading"));
         final int pg = page;
         io.execute(new Runnable() {
             public void run() {
@@ -242,7 +242,7 @@ public class GridActivity extends Activity {
                                 }
                                 hasMore = false;
                                 grid.setAdapter(new GridAdapter());
-                                statusTxt.setText(videos.size() + " Empfohlene Videos");
+                                statusTxt.setText(videos.size() + Lang.t(GridActivity.this, "g.recvids"));
                                 loading = false;
                             }});
                             return;
@@ -268,7 +268,7 @@ public class GridActivity extends Activity {
                                     }
                                 }
                                 grid.setAdapter(new GridAdapter());
-                                statusTxt.setText(collections.size() + " Kategorien (Tippen = Suche)");
+                                statusTxt.setText(collections.size() + Lang.t(GridActivity.this, "g.catscount"));
                                 loading = false;
                             }});
                             return;
@@ -297,7 +297,7 @@ public class GridActivity extends Activity {
                             ui.post(new Runnable() { public void run() {
                                 videos.addAll(fv);
                                 grid.setAdapter(new GridAdapter());
-                                statusTxt.setText(videos.size() + " Favoriten");
+                                statusTxt.setText(videos.size() + Lang.t(GridActivity.this, "g.favcount"));
                                 loading = false;
                             }});
                             return;
@@ -329,7 +329,7 @@ public class GridActivity extends Activity {
                             ui.post(new Runnable() { public void run() {
                                 collections.addAll(chans);
                                 grid.setAdapter(new GridAdapter());
-                                statusTxt.setText(chans.size() + " Kanaele");
+                                statusTxt.setText(chans.size() + Lang.t(GridActivity.this, "g.chancount"));
                                 loading = false;
                             }});
                             return;
@@ -352,8 +352,8 @@ public class GridActivity extends Activity {
                     final String msg = e.getMessage();
                     ui.post(new Runnable() { public void run() {
                         loading = false;
-                        statusTxt.setText("Fehler: " + (msg == null ? "unbekannt" : msg)
-                                + (e instanceof RumbleApi.GeoBlockedException ? " (Geo-Block - Proxy in den Einstellungen)" : ""));
+                        statusTxt.setText(Lang.t(GridActivity.this, "common.error") + (msg == null ? Lang.t(GridActivity.this, "common.unknown") : msg)
+                                + (e instanceof RumbleApi.GeoBlockedException ? Lang.t(GridActivity.this, "s.geoblock") : ""));
                     }});
                 }
             }
@@ -365,7 +365,7 @@ public class GridActivity extends Activity {
         geoRetries = 0;
         if (arr == null) {
             hasMore = false;
-            statusTxt.setText(videos.size() == 0 ? "Keine Ergebnisse" : videos.size() + " Videos");
+            statusTxt.setText(videos.size() == 0 ? Lang.t(GridActivity.this, "common.noresults") : videos.size() + Lang.t(GridActivity.this, "common.videos"));
             grid.setAdapter(new GridAdapter());
             return;
         }
@@ -394,9 +394,9 @@ public class GridActivity extends Activity {
         }
         hasMore = arr.length() >= PAGE;
         if (!hasMore && added == 0 && pg == 1) {
-            statusTxt.setText("Keine Ergebnisse");
+            statusTxt.setText(Lang.t(GridActivity.this, "common.noresults"));
         } else {
-            statusTxt.setText(videos.size() + (hasMore ? "+ Videos" : " Videos"));
+            statusTxt.setText(videos.size() + (hasMore ? "+" + Lang.t(GridActivity.this, "common.videos") : Lang.t(GridActivity.this, "common.videos")));
         }
         page = pg + 1;
         grid.setAdapter(new GridAdapter());
@@ -438,29 +438,35 @@ public class GridActivity extends Activity {
             return;
         }
         final V v = videos.get(idx);
+        final String chPfx = Lang.t(this, "common.channel") + ": ";
+        final String folL = Lang.t(this, "common.follow");
+        final String unfL = Lang.t(this, "common.unfollow");
+        final String playL = Lang.t(this, "common.play");
+        final String favAddL = Lang.t(this, "common.fav_add");
+        final String favRemL = Lang.t(this, "common.fav_remove");
         final List<String> opts = new ArrayList<>();
-        opts.add("Abspielen");
+        opts.add(playL);
         if (!v.channelCollId.isEmpty() || !v.channelSlug.isEmpty()) {
-            opts.add("Kanal: " + (v.channelName.isEmpty() ? "?" : v.channelName));
-            if (RumbleApi.get().loggedIn()) opts.add(v.followed ? "Entfolgen" : "Folgen");
+            opts.add(chPfx + (v.channelName.isEmpty() ? "?" : v.channelName));
+            if (RumbleApi.get().loggedIn()) opts.add(v.followed ? unfL : folL);
         }
-        opts.add(Store.get(this).isFav(v.fid) ? "Favorit entfernen" : "Als Favorit");
-        if (RumbleApi.get().loggedIn()) opts.add("Watch Later");
+        opts.add(Store.get(this).isFav(v.fid) ? favRemL : favAddL);
+        if (RumbleApi.get().loggedIn()) opts.add(Lang.t(this, "common.watchlater"));
         new AlertDialog.Builder(this)
                 .setTitle(v.title)
                 .setItems(opts.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int which) {
                         String o = opts.get(which);
-                        if (o.equals("Abspielen")) play(v);
-                        else if (o.startsWith("Kanal:")) openChannel(v);
-                        else if (o.equals("Folgen") || o.equals("Entfolgen")) toggleFollow(v);
-                        else if (o.startsWith("Favorit")) {
+                        if (o.equals(playL)) play(v);
+                        else if (o.startsWith(chPfx)) openChannel(v);
+                        else if (o.equals(folL) || o.equals(unfL)) toggleFollow(v);
+                        else if (o.equals(favAddL) || o.equals(favRemL)) {
                             Store.get(GridActivity.this).toggleFav(v);
-                            Toast.makeText(GridActivity.this, "Favorit aktualisiert", Toast.LENGTH_SHORT).show();
-                        } else if (o.equals("Watch Later")) addWatchLater(v);
+                            Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.fav_updated"), Toast.LENGTH_SHORT).show();
+                        } else if (o.equals(Lang.t(GridActivity.this, "common.watchlater"))) addWatchLater(v);
                     }
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
                 .show();
     }
 
@@ -488,7 +494,7 @@ public class GridActivity extends Activity {
                     final String fid2 = found;
                     ui.post(new Runnable() { public void run() {
                         if (fid2 == null || fid2.isEmpty()) {
-                            Toast.makeText(GridActivity.this, "Kanal nicht gefunden", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.channelnotfound"), Toast.LENGTH_SHORT).show();
                             return;
                         }
                         Intent i = new Intent(GridActivity.this, GridActivity.class);
@@ -499,7 +505,7 @@ public class GridActivity extends Activity {
                     }});
                 } catch (Exception e) {
                     ui.post(new Runnable() { public void run() {
-                        Toast.makeText(GridActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_SHORT).show();
                     }});
                 }
             }});
@@ -527,7 +533,7 @@ public class GridActivity extends Activity {
                     chanFollowed = fol;
                     chanSlug = sl;
                     chanType = ty;
-                    if (followBtn != null) followBtn.setText(fol ? "Entfolgen" : "Folgen");
+                    if (followBtn != null) followBtn.setText(fol ? Lang.t(GridActivity.this, "common.unfollow") : Lang.t(GridActivity.this, "common.follow"));
                 }});
             } catch (Exception e) {
                 android.util.Log.w("Rumbland", "collectionMeta failed", e);
@@ -537,26 +543,26 @@ public class GridActivity extends Activity {
 
     private void toggleChannelFollow() {
         if (!RumbleApi.get().loggedIn() || chanSlug.isEmpty()) {
-            Toast.makeText(this, "Kanal-Info noch nicht geladen", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "common.channelinfowait"), Toast.LENGTH_SHORT).show();
             return;
         }
         final boolean add = !chanFollowed;
         followBtn.setEnabled(false);
-        statusTxt.setText(add ? "Folge..." : "Entfolge...");
+        statusTxt.setText(add ? Lang.t(GridActivity.this, "common.following") : Lang.t(GridActivity.this, "common.unfollowing"));
         io.execute(new Runnable() { public void run() {
             try {
                 RumbleApi.get().subscribe(chanType, chanSlug, add);
                 chanFollowed = add;
                 ui.post(new Runnable() { public void run() {
                     followBtn.setEnabled(true);
-                    followBtn.setText(add ? "Entfolgen" : "Folgen");
-                    statusTxt.setText(videos.size() + " Videos");
-                    Toast.makeText(GridActivity.this, add ? "Gefolgt" : "Entfolgt", Toast.LENGTH_SHORT).show();
+                    followBtn.setText(add ? Lang.t(GridActivity.this, "common.unfollow") : Lang.t(GridActivity.this, "common.follow"));
+                    statusTxt.setText(videos.size() + Lang.t(GridActivity.this, "common.videos"));
+                    Toast.makeText(GridActivity.this, add ? Lang.t(GridActivity.this, "common.followed") : Lang.t(GridActivity.this, "common.unfollowed"), Toast.LENGTH_SHORT).show();
                 }});
             } catch (Exception e) {
                 ui.post(new Runnable() { public void run() {
                     followBtn.setEnabled(true);
-                    Toast.makeText(GridActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }});
             }
         }});
@@ -568,37 +574,37 @@ public class GridActivity extends Activity {
         String type = v.channelType.isEmpty() ? "channel" : v.channelType;
         String slug = v.channelSlug.isEmpty() ? v.channelName : v.channelSlug;
         if (slug.isEmpty()) {
-            Toast.makeText(this, "Kanal-Slug unbekannt", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "common.channelslug"), Toast.LENGTH_SHORT).show();
             return;
         }
-        statusTxt.setText(add ? "Folge..." : "Entfolge...");
+        statusTxt.setText(add ? Lang.t(GridActivity.this, "common.following") : Lang.t(GridActivity.this, "common.unfollowing"));
         io.execute(new Runnable() { public void run() {
             try {
                 RumbleApi.get().subscribe(type, slug, add);
                 v.followed = add;
                 ui.post(new Runnable() { public void run() {
-                    statusTxt.setText(videos.size() + " Videos");
-                    Toast.makeText(GridActivity.this, add ? "Gefolgt" : "Entfolgt", Toast.LENGTH_SHORT).show();
+                    statusTxt.setText(videos.size() + Lang.t(GridActivity.this, "common.videos"));
+                    Toast.makeText(GridActivity.this, add ? Lang.t(GridActivity.this, "common.followed") : Lang.t(GridActivity.this, "common.unfollowed"), Toast.LENGTH_SHORT).show();
                 }});
             } catch (Exception e) {
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(GridActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }});
             }
         }});
     }
 
     private void addWatchLater(V v) {
-        if (v.fid == 0) { Toast.makeText(this, "Keine Video-ID", Toast.LENGTH_SHORT).show(); return; }
+        if (v.fid == 0) { Toast.makeText(this, Lang.t(this, "common.novideoid"), Toast.LENGTH_SHORT).show(); return; }
         io.execute(new Runnable() { public void run() {
             try {
                 RumbleApi.get().playlistAdd(v.fid);
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(GridActivity.this, "Zur Merkliste hinzugefuegt", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.fav_added"), Toast.LENGTH_SHORT).show();
                 }});
             } catch (Exception e) {
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(GridActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(GridActivity.this, Lang.t(GridActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }});
             }
         }});
@@ -684,7 +690,7 @@ public class GridActivity extends Activity {
             if (!v.channelName.isEmpty()) mb.append(v.channelName);
             if (v.views > 0) {
                 if (mb.length() > 0) mb.append("  ·  ");
-                mb.append(V.fmtViews(v.views)).append(" Views");
+                mb.append(V.fmtViews(v.views)).append(" ").append(Lang.t(GridActivity.this, "g.views"));
             }
             if (v.followed) { if (mb.length() > 0) mb.append("  "); mb.append("✓"); }
             meta.setText(mb.toString());

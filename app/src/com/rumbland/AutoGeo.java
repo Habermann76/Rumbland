@@ -72,13 +72,13 @@ public class AutoGeo {
         if (MODE_PROXY.equals(mode)) return "Proxy";
         if (MODE_VPN.equals(mode)) return "VPN";
         if (MODE_OPAL.equals(mode)) return "Opal";
-        return "aus";
+        return Lang.t("auto.mode.off");
     }
 
     public static String countryLabel(String cc) {
-        for (int i = 0; i < COUNTRY_KEYS.length; i++)
-            if (COUNTRY_KEYS[i].equals(cc)) return COUNTRY_LABELS[i];
-        return cc;
+        if ("any".equals(cc)) return Lang.t("auto.country.any");
+        String l = Lang.t("country." + cc);
+        return l.equals("country." + cc) ? cc.toUpperCase() : l;
     }
 
     /** Sieht der Fehler nach Geo-Block/IP-Sperre aus? */

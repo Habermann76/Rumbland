@@ -121,7 +121,7 @@ public class OvpnManager {
         try {
             bound = activity.bindService(i, conn, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
-            listener.onError("OpenVPN-App nicht erreichbar: " + e.getMessage());
+            listener.onError(Lang.t(activity, "ovpn.err.reach") + e.getMessage());
         }
     }
 
@@ -159,22 +159,19 @@ public class OvpnManager {
      *  was passiert, dann wird die OpenVPN-App-Seite geoeffnet. */
     private void showApiPermissionDialog(Intent confirmIntent) {
         new android.app.AlertDialog.Builder(activity)
-                .setTitle("OpenVPN-Steuerung erlauben")
-                .setMessage("Damit Rumbland OpenVPN-Profile starten und trennen kann, "
-                        + "muss die OpenVPN-App dies einmalig freigeben.\n\n"
-                        + "Gleich oeffnet sich die OpenVPN-App mit einem Bestaetigungsdialog "
-                        + "- bitte dort mit OK bestaetigen.")
-                .setPositiveButton("Weiter", (d, w) -> {
+                .setTitle(Lang.t(activity, "ovpn.api.title"))
+                .setMessage(Lang.t(activity, "ovpn.api.msg"))
+                .setPositiveButton(Lang.t(activity, "common.resume"), (d, w) -> {
                     try { activity.startActivityForResult(confirmIntent, REQ_API); }
-                    catch (Exception e) { listener.onError("OpenVPN-Freigabe fehlgeschlagen: " + e.getMessage()); }
+                    catch (Exception e) { listener.onError(Lang.t(activity, "ovpn.api.fail") + e.getMessage()); }
                 })
-                .setNegativeButton("Spaeter", null)
+                .setNegativeButton(Lang.t(activity, "common.later"), null)
                 .show();
     }
 
     /** Manueller Ausloeser fuer den API-Freigabe-Dialog (Button in Settings). */
     public void requestApiAccess() {
-        if (service == null) { listener.onError("nicht verbunden"); return; }
+        if (service == null) { listener.onError(Lang.t(activity, "ovpn.err.conn")); return; }
         try {
             Intent i = service.prepare(activity.getPackageName());
             if (i != null) showApiPermissionDialog(i);
@@ -198,20 +195,20 @@ public class OvpnManager {
             profiles.addAll(service.getProfiles());
             listener.onProfiles(new ArrayList<>(profiles));
         } catch (Exception e) {
-            listener.onError("Profile laden fehlgeschlagen: " + e.getMessage());
+            listener.onError(Lang.t(activity, "ovpn.err.load") + e.getMessage());
         }
     }
 
     public void refreshProfiles() { if (service != null) loadProfiles(); }
 
     public void startProfile(String uuid) {
-        if (service == null) { listener.onError("nicht verbunden"); return; }
+        if (service == null) { listener.onError(Lang.t(activity, "ovpn.err.conn")); return; }
         try { service.startProfile(uuid); }
         catch (Exception e) { listener.onError("startProfile: " + e.getMessage()); }
     }
 
     public void startConfig(String name, String config) {
-        if (service == null) { listener.onError("nicht verbunden"); return; }
+        if (service == null) { listener.onError(Lang.t(activity, "ovpn.err.conn")); return; }
         new Thread(() -> {
             try {
                 APIVpnProfile p = service.addNewVPNProfile(name, false, config);

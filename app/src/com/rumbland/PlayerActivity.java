@@ -71,13 +71,13 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 bufSince = System.currentTimeMillis();
                 int st = GeoAuto.ensureTunnel(PlayerActivity.this);
                 if (st == GeoAuto.STARTED || st == GeoAuto.ALREADY) {
-                    statusTxt.setText("Tunnel wird aufgebaut - neuer Versuch...");
+                    statusTxt.setText(Lang.t(PlayerActivity.this, "p.tunnel"));
                     ui.postDelayed(new Runnable() { public void run() {
                         if (player != null) { player.release(); player = null; }
                         startPlayback(curStream);
                     }}, 4000);
                 } else {
-                    statusTxt.setText("Puffert - Proxy/VPN in den Einstellungen noetig?");
+                    statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffer"));
                 }
             }
         }
@@ -91,7 +91,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
         thumb = getIntent().getStringExtra("thumb");
         permalink = getIntent().getStringExtra("permalink");
         pageUrl = getIntent().getStringExtra("pageUrl");
-        if (title == null) title = "Video";
+        if (title == null) title = Lang.t(PlayerActivity.this, "p.video");
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -122,7 +122,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
     }
 
     private void loadDetails() {
-        statusTxt.setText("Video-Details werden geladen...");
+        statusTxt.setText(Lang.t(PlayerActivity.this, "p.loading"));
         io.execute(new Runnable() {
             public void run() {
                 try {
@@ -130,7 +130,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                     V v = V.fromMedia(d);
                     currentV = v;
                     final List<V.Stream> streams = v.streams;
-                    if (streams.isEmpty()) throw new Exception("Keine Streams gefunden");
+                    if (streams.isEmpty()) throw new Exception(Lang.t(PlayerActivity.this, "p.nostreams"));
                     ui.post(new Runnable() { public void run() { chooseQuality(streams); }});
                 } catch (Exception e) {
                     if (e instanceof RumbleApi.GeoBlockedException && geoRetries < 2) {
@@ -143,8 +143,8 @@ public class PlayerActivity extends Activity implements Player.Listener {
                     }
                     final String msg = e.getMessage();
                     ui.post(new Runnable() { public void run() {
-                        statusTxt.setText("Fehler: " + msg
-                                + (e instanceof RumbleApi.GeoBlockedException ? " (Geo-Block - Proxy in den Einstellungen)" : ""));
+                        statusTxt.setText(Lang.t(PlayerActivity.this, "common.error") + msg
+                                + (e instanceof RumbleApi.GeoBlockedException ? Lang.t(PlayerActivity.this, "s.geoblock") : ""));
                         loading.setVisibility(View.VISIBLE);
                     }});
                 }
@@ -163,7 +163,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
         // HLS: Varianten des Master-Playlists anbieten (Auto + feste Qualitaet)
         if (mp4.isEmpty() && !hls.isEmpty()) { chooseHls(hls); return; }
         final List<V.Stream> usable = mp4.isEmpty() ? hls : mp4;
-        if (usable.isEmpty()) { statusTxt.setText("Keine abspielbaren Streams"); return; }
+        if (usable.isEmpty()) { statusTxt.setText(Lang.t(PlayerActivity.this, "p.playable")); return; }
 
         // nur ein Stream (z.B. HLS auto) -> direkt abspielen
         if (usable.size() == 1) { startPlayback(usable.get(0)); return; }
@@ -174,7 +174,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
         });
 
         String[] labels = new String[usable.size() + 1];
-        labels[0] = "Automatisch (beste Qualitaet)";
+        labels[0] = Lang.t(PlayerActivity.this, "p.auto");
         for (int i = 0; i < usable.size(); i++) {
             V.Stream s = usable.get(i);
             String q = s.quality.isEmpty() ? (s.res > 0 ? s.res + "p" : "Stream") : s.quality;
@@ -188,7 +188,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                         startPlayback(pick);
                     }
                 })
-                .setNegativeButton("Abbrechen", new android.content.DialogInterface.OnClickListener() {
+                .setNegativeButton(Lang.t(PlayerActivity.this, "common.cancel"), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) { finish(); }
                 })
                 .show();
@@ -201,12 +201,12 @@ public class PlayerActivity extends Activity implements Player.Listener {
         bar.setGravity(Gravity.CENTER);
         bar.setBackgroundColor(0xCC000000);
         bar.setPadding(16, 10, 16, 10);
-        btnKanal = actBtn("Kanal");
-        btnFollow = actBtn("Folgen");
-        btnFav = actBtn("Favorit");
-        btnWatchLater = actBtn("Watch Later");
-        btnPlay = actBtn("Weiter");
-        btnClose = actBtn("Zu");
+        btnKanal = actBtn(Lang.t(PlayerActivity.this, "common.channel"));
+        btnFollow = actBtn(Lang.t(PlayerActivity.this, "common.follow"));
+        btnFav = actBtn(Lang.t(PlayerActivity.this, "common.fav"));
+        btnWatchLater = actBtn(Lang.t(PlayerActivity.this, "common.watchlater"));
+        btnPlay = actBtn(Lang.t(PlayerActivity.this, "common.resume"));
+        btnClose = actBtn(Lang.t(PlayerActivity.this, "common.close"));
         btnPlay.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             if (player != null) player.play();
         }});
@@ -251,10 +251,10 @@ public class PlayerActivity extends Activity implements Player.Listener {
 
     private void refreshActionLabels() {
         if (currentV == null) return;
-        btnFollow.setText(currentV.followed ? "Entfolgen" : "Folgen");
+        btnFollow.setText(currentV.followed ? Lang.t(PlayerActivity.this, "common.unfollow") : Lang.t(PlayerActivity.this, "common.follow"));
         btnFollow.setEnabled(RumbleApi.get().loggedIn()
                 && !(currentV.channelSlug.isEmpty() && currentV.channelCollId.isEmpty()));
-        btnFav.setText(Store.get(this).isFav(currentV.fid) ? "★ Favorit" : "Favorit");
+        btnFav.setText(Store.get(this).isFav(currentV.fid) ? "★ " + Lang.t(PlayerActivity.this, "common.fav") : Lang.t(PlayerActivity.this, "common.fav"));
         btnWatchLater.setEnabled(RumbleApi.get().loggedIn());
         btnKanal.setEnabled(!currentV.channelCollId.isEmpty() || !currentV.channelSlug.isEmpty());
     }
@@ -263,7 +263,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
         if (currentV == null) return;
         String cid = currentV.channelCollId;
         if (cid.isEmpty()) {
-            Toast.makeText(this, "Kanal-ID unbekannt", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(PlayerActivity.this, "common.channelid2"), Toast.LENGTH_SHORT).show();
             return;
         }
         Intent i = new Intent(this, GridActivity.class);
@@ -275,12 +275,12 @@ public class PlayerActivity extends Activity implements Player.Listener {
 
     private void toggleFollow() {
         if (currentV == null || !RumbleApi.get().loggedIn()) {
-            Toast.makeText(this, "Login noetig", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(PlayerActivity.this, "common.loginneeded"), Toast.LENGTH_SHORT).show();
             return;
         }
         String type = currentV.channelType.isEmpty() ? "channel" : currentV.channelType;
         String slug = currentV.channelSlug.isEmpty() ? currentV.channelName : currentV.channelSlug;
-        if (slug.isEmpty()) { Toast.makeText(this, "Kanal-Slug unbekannt", Toast.LENGTH_SHORT).show(); return; }
+        if (slug.isEmpty()) { Toast.makeText(this, Lang.t(PlayerActivity.this, "common.channelslug"), Toast.LENGTH_SHORT).show(); return; }
         final boolean add = !currentV.followed;
         btnFollow.setEnabled(false);
         io.execute(new Runnable() { public void run() {
@@ -289,13 +289,13 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 currentV.followed = add;
                 ui.post(new Runnable() { public void run() {
                     btnFollow.setEnabled(true);
-                    btnFollow.setText(add ? "Entfolgen" : "Folgen");
-                    Toast.makeText(PlayerActivity.this, add ? "Gefolgt" : "Entfolgt", Toast.LENGTH_SHORT).show();
+                    btnFollow.setText(add ? Lang.t(PlayerActivity.this, "common.unfollow") : Lang.t(PlayerActivity.this, "common.follow"));
+                    Toast.makeText(PlayerActivity.this, add ? Lang.t(PlayerActivity.this, "common.followed") : Lang.t(PlayerActivity.this, "common.unfollowed"), Toast.LENGTH_SHORT).show();
                 }});
             } catch (Exception e) {
                 ui.post(new Runnable() { public void run() {
                     btnFollow.setEnabled(true);
-                    Toast.makeText(PlayerActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(PlayerActivity.this, Lang.t(PlayerActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }});
             }
         }});
@@ -305,24 +305,24 @@ public class PlayerActivity extends Activity implements Player.Listener {
         if (currentV == null) return;
         Store.get(this).toggleFav(currentV);
         refreshActionLabels();
-        Toast.makeText(this, Store.get(this).isFav(currentV.fid) ? "Favorit" : "Favorit entfernt", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Store.get(this).isFav(currentV.fid) ? Lang.t(PlayerActivity.this, "common.fav") : Lang.t(PlayerActivity.this, "common.fav_removed"), Toast.LENGTH_SHORT).show();
     }
 
     private void addWatchLater() {
         if (currentV == null || fid == 0) return;
         if (!RumbleApi.get().loggedIn()) {
-            Toast.makeText(this, "Login noetig", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(PlayerActivity.this, "common.loginneeded"), Toast.LENGTH_SHORT).show();
             return;
         }
         io.execute(new Runnable() { public void run() {
             try {
                 RumbleApi.get().playlistAdd(fid);
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(PlayerActivity.this, "Zur Merkliste hinzugefuegt", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(PlayerActivity.this, Lang.t(PlayerActivity.this, "common.fav_added"), Toast.LENGTH_SHORT).show();
                 }});
             } catch (Exception e) {
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(PlayerActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(PlayerActivity.this, Lang.t(PlayerActivity.this, "common.error") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }});
             }
         }});
@@ -339,7 +339,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                     final List<V.Stream> picks = new ArrayList<>();
                     picks.add(master); // Auto = ABR
                     String[] labels = new String[vars.size() + 1];
-                    labels[0] = "Auto (adaptive - empfohlen)";
+                    labels[0] = Lang.t(PlayerActivity.this, "p.hls");
                     for (int i = 0; i < vars.size(); i++) {
                         String[] v = vars.get(i);
                         V.Stream s = new V.Stream();
@@ -354,7 +354,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                                     startPlayback(picks.get(which));
                                 }
                             })
-                            .setNegativeButton("Abbrechen", new android.content.DialogInterface.OnClickListener() {
+                            .setNegativeButton(Lang.t(PlayerActivity.this, "common.cancel"), new android.content.DialogInterface.OnClickListener() {
                                 public void onClick(android.content.DialogInterface d, int w) { finish(); }
                             })
                             .show();
@@ -415,7 +415,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
     private void startPlayback(V.Stream s) {
         curStream = s;
         bufSince = System.currentTimeMillis();
-        statusTxt.setText("Puffert: " + title);
+        statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffering") + title);
         loading.setVisibility(View.VISIBLE);
 
         DefaultHttpDataSource.Factory dsf = new DefaultHttpDataSource.Factory()
@@ -459,7 +459,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
             bufSince = 0; stallTried = 0; errCount = 0;
         } else if (state == Player.STATE_BUFFERING) {
             loading.setVisibility(View.VISIBLE);
-            statusTxt.setText("Puffert: " + title);
+            statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffering") + title);
             if (bufSince == 0) {
                 bufSince = System.currentTimeMillis();
                 ui.postDelayed(stallCheck, 12000);
@@ -471,7 +471,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
     }
 
     public void onPlayerError(androidx.media3.common.PlaybackException e) {
-        statusTxt.setText("Wiedergabefehler: " + e.getErrorCodeName());
+        statusTxt.setText(Lang.t(PlayerActivity.this, "p.err") + e.getErrorCodeName());
         loading.setVisibility(View.VISIBLE);
         errCount++;
         // nach 2 Fehlern: Tunnel aufbauen und Details neu laden

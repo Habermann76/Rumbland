@@ -84,6 +84,14 @@ public class MainActivity extends Activity {
         root.addView(grid, glp);
         setContentView(root);
         updateStatus();
+        // Erster Start: Sprache waehlen (einmalig, in Settings aenderbar)
+        if (!Lang.isChosen(this)) {
+            new android.os.Handler(getMainLooper()).postDelayed(new Runnable() {
+                public void run() {
+                    if (!isFinishing() && !isDestroyed()) Lang.pick(MainActivity.this, null);
+                }
+            }, 600);
+        }
         // Spenden-Dialog nach ~2s (bleibt bis weggeklickt)
         new android.os.Handler(getMainLooper()).postDelayed(new Runnable() {
             public void run() {
@@ -103,30 +111,31 @@ public class MainActivity extends Activity {
     private void updateStatus() {
         RumbleApi api = RumbleApi.get();
         String s = api.loggedIn()
-                ? "Angemeldet als " + api.username
-                : "Nicht angemeldet - Login fuer Abos & Watch Later";
-        if (ProxyVpnService.tunnelActive) s += "  |  Tunnel: " + ProxyManager.get(this).getStatus();
+                ? Lang.t(this, "m.loggedin") + api.username
+                : Lang.t(this, "m.notloggedin");
+        if (ProxyVpnService.tunnelActive) s += "  |  " + Lang.t(this, "m.tunnel") + ProxyManager.get(this).getStatus();
         else if (!AutoGeo.MODE_OFF.equals(AutoGeo.getMode(this)))
-            s += "  |  Auto: " + AutoGeo.modeLabel(AutoGeo.getMode(this));
+            s += "  |  " + Lang.t(this, "m.auto") + AutoGeo.modeLabel(AutoGeo.getMode(this));
         statusTxt.setText(s);
     }
 
     private void buildItems() {
         items.clear();
-        items.add(new Item("Suche", "WWE & mehr", "search"));
-        items.add(new Item("Live", "Gerade live", "live"));
-        items.add(new Item("Empfohlen", "Top-Videos", "featured"));
-        items.add(new Item("Kategorien", "Sports, News, WWE...", "pills"));
+        items.add(new Item(Lang.t(this, "m.search"), Lang.t(this, "m.search.sub"), "search"));
+        items.add(new Item(Lang.t(this, "m.live"), Lang.t(this, "m.live.sub"), "live"));
+        items.add(new Item(Lang.t(this, "m.featured"), Lang.t(this, "m.featured.sub"), "featured"));
+        items.add(new Item(Lang.t(this, "m.pills"), Lang.t(this, "m.pills.sub"), "pills"));
         if (RumbleApi.get().loggedIn()) {
-            items.add(new Item("Meine Abos", "Subscription-Feed", "subs"));
-            items.add(new Item("Folge ich", "Gefollowte Kanaele", "following"));
-            items.add(new Item("Watch Later", "Merkliste", "watchlater"));
+            items.add(new Item(Lang.t(this, "m.subs"), Lang.t(this, "m.subs.sub"), "subs"));
+            items.add(new Item(Lang.t(this, "m.following"), Lang.t(this, "m.following.sub"), "following"));
+            items.add(new Item(Lang.t(this, "m.watchlater"), Lang.t(this, "m.watchlater.sub"), "watchlater"));
         }
-        items.add(new Item("Favoriten", "Meine Favoriten", "favorites"));
-        items.add(new Item("Shorts", "Kurzvideos", "shorts"));
-        items.add(new Item("Einstellungen", "Proxy, VPN, Auto", "settings"));
-        items.add(new Item(RumbleApi.get().loggedIn() ? "Abmelden" : "Anmelden",
-                RumbleApi.get().loggedIn() ? RumbleApi.get().username : "Rumble-Account", "login"));
+        items.add(new Item(Lang.t(this, "m.favorites"), Lang.t(this, "m.favorites.sub"), "favorites"));
+        items.add(new Item(Lang.t(this, "m.shorts"), Lang.t(this, "m.shorts.sub"), "shorts"));
+        items.add(new Item(Lang.t(this, "m.settings"), Lang.t(this, "m.settings.sub"), "settings"));
+        boolean in = RumbleApi.get().loggedIn();
+        items.add(new Item(in ? Lang.t(this, "m.logout") : Lang.t(this, "m.login"),
+                in ? RumbleApi.get().username : Lang.t(this, "m.login.sub"), "login"));
     }
 
     private String icon(String mode) {

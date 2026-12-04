@@ -402,7 +402,7 @@ public class RumbleApi {
             }
         }
         if (salts == null || salts.length() < 3) {
-            throw new Exception("Keine Salts erhalten");
+            throw new Exception(Lang.t("api.nosalts"));
         }
         String s0 = salts.optString(0), s1 = salts.optString(1), s2 = salts.optString(2);
         String hashes = RumbleHash.loginHashes(pass, s0, s1, s2);
@@ -412,17 +412,17 @@ public class RumbleApi {
                     p("legacy_password", "1", "login", user, "password", hashes,
                             "redirect_uri", "https://rumble.com"));
             if (fa != null && !fa.isNull("totp_id") && !fa.optString("totp_id", "").isEmpty()) {
-                throw new Exception("2FA erforderlich - noch nicht unterstuetzt");
+                throw new Exception(Lang.t("api.2fa"));
             }
         } catch (Exception e) {
             if (e.getMessage() != null && e.getMessage().contains("2FA")) throw e;
             android.util.Log.w("Rumbland", "2fa.first_step fehlgeschlagen (ignoriert)", e);
         }
         JSONObject r = post("user.login", p("username", user, "password_hashes", hashes));
-        if (r == null) throw new Exception("Login fehlgeschlagen");
+        if (r == null) throw new Exception(Lang.t("api.loginfail"));
         String sess = r.optString("session", "");
         if (sess.isEmpty()) sess = cookies.get("u_s"); // Session kommt als Cookie
-        if (sess.isEmpty()) throw new Exception("Login fehlgeschlagen (kein Session-Token)");
+        if (sess.isEmpty()) throw new Exception(Lang.t("api.loginfail2"));
         session = sess;
         username = user;
         Store.get().saveSession(sess, user);
@@ -448,7 +448,7 @@ public class RumbleApi {
         // okhttp: HttpURLConnection wird hier soft-geblockt ("Can't generate code")
         JSONObject r = okPost("roku.link.code_get", p("deviceID", deviceId));
         android.util.Log.i("Rumbland", "code_get(" + deviceId + ") -> " + r);
-        if (r == null) throw new Exception("Kein Pairing-Code erhalten");
+        if (r == null) throw new Exception(Lang.t("api.nocode"));
         if (!"success".equalsIgnoreCase(r.optString("status", ""))) {
             throw new Exception(r.optString("message", "Pairing-Code fehlgeschlagen"));
         }
@@ -465,7 +465,7 @@ public class RumbleApi {
         // status/message koennen auf root-Ebene oder unter "data" stehen
         JSONObject d = r == null ? null : r.optJSONObject("data");
         if (d == null && r != null && r.has("status")) d = r;
-        if (d == null) throw new Exception("Ungueltige Verify-Antwort");
+        if (d == null) throw new Exception(Lang.t("api.badverify"));
         String status = d.optString("status", "");
         if (!"success".equalsIgnoreCase(status)) {
             if ("failure".equalsIgnoreCase(status) && d.has("message"))
@@ -489,7 +489,7 @@ public class RumbleApi {
             // Fallback: user-Objekt ohne Cookie -> Session evtl. im Body
             sess = d.optString("session", "");
         }
-        if (sess == null || sess.isEmpty()) throw new Exception("Kein Session-Token in Antwort");
+        if (sess == null || sess.isEmpty()) throw new Exception(Lang.t("api.nosess"));
         android.util.Log.i("Rumbland", "pairing success user=" + uname + " sess=" + sess);
         session = sess;
         username = uname;

@@ -87,7 +87,7 @@ public class SettingsActivity extends Activity {
             public void onState(String state, String message) { ui.post(new Runnable() { public void run() { rebuild(); }}); }
             public void onProfiles(List<de.blinkt.openvpn.api.APIVpnProfile> ps) { ui.post(new Runnable() { public void run() { rebuild(); }}); }
             public void onError(String msg) { ui.post(new Runnable() { public void run() {
-                Toast.makeText(SettingsActivity.this, "OVPN: " + msg, Toast.LENGTH_LONG).show();
+                Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.ovpn.err") + msg, Toast.LENGTH_LONG).show();
             }}); }
         });
         ovpn.bind();
@@ -105,33 +105,33 @@ public class SettingsActivity extends Activity {
         // --- Proxy ---
         Item proxy = new Item();
         proxy.action = A_PROXY;
-        proxy.title = ProxyVpnService.tunnelActive ? "Proxy-Tunnel: LAEUFT" : "Proxy-Tunnel starten";
+        proxy.title = ProxyVpnService.tunnelActive ? Lang.t(this, "set.proxy.on") : Lang.t(this, "set.proxy.off");
         proxy.sub = pm.getStatus();
         items.add(proxy);
 
         Item rot = new Item();
-        rot.action = A_ROTATE; rot.title = "Neuen Proxy waehlen";
-        rot.sub = "Rotiert den Server";
+        rot.action = A_ROTATE; rot.title = Lang.t(this, "set.rotate");
+        rot.sub = Lang.t(this, "set.rotate.sub");
         items.add(rot);
 
         // --- Auto ---
         Item mode = new Item();
         mode.action = A_MODE;
-        mode.title = "Auto-Modus: " + AutoGeo.modeLabel(AutoGeo.getMode(this));
-        mode.sub = "Tippen = wechseln (aus/Proxy/VPN/Opal)";
+        mode.title = Lang.t(this, "set.mode") + AutoGeo.modeLabel(AutoGeo.getMode(this));
+        mode.sub = Lang.t(this, "set.mode.sub");
         items.add(mode);
 
         Item land = new Item();
         land.action = A_COUNTRY;
-        land.title = "Auto-Land: " + AutoGeo.countryLabel(AutoGeo.getCountry(this));
-        land.sub = "Bevorzugtes Land fuer Proxy/VPN";
+        land.title = Lang.t(this, "set.country") + AutoGeo.countryLabel(AutoGeo.getCountry(this));
+        land.sub = Lang.t(this, "set.country.sub");
         items.add(land);
 
         // --- OVPN ---
         Item api = new Item();
         api.action = A_OVPN_API;
-        api.title = "OpenVPN: API-Zugriff";
-        api.sub = ovpn != null && ovpn.isPermitted() ? "Erlaubt - Profiles nutzbar" : "Einmalig in OpenVPN-App bestaetigen";
+        api.title = Lang.t(this, "set.ovpn.api");
+        api.sub = ovpn != null && ovpn.isPermitted() ? Lang.t(this, "set.ovpn.api.y") : Lang.t(this, "set.ovpn.api.n");
         items.add(api);
 
         List<de.blinkt.openvpn.api.APIVpnProfile> ps =
@@ -146,38 +146,38 @@ public class SettingsActivity extends Activity {
             }
             Item pk = new Item();
             pk.action = A_OVPN_PICK;
-            pk.title = "OVPN: Profil waehlen";
+            pk.title = Lang.t(this, "set.ovpn.pick");
             pk.dot = ovpn.isConnected() && !activeName.isEmpty();
-            pk.sub = pk.dot ? "Verbunden: " + activeName
-                    : "Profil aus der OpenVPN-App waehlen";
+            pk.sub = pk.dot ? Lang.t(this, "set.ovpn.conn") + activeName
+                    : Lang.t(this, "set.ovpn.picksub");
             items.add(pk);
         } else {
             Item none = new Item();
             none.action = A_INFO; none.enabled = false;
-            none.title = ovpn != null && ovpn.isInstalled() ? "Keine OVPN-Profile" : "OpenVPN-App nicht installiert";
+            none.title = ovpn != null && ovpn.isInstalled() ? Lang.t(this, "set.ovpn.none") : Lang.t(this, "set.ovpn.noapp");
             items.add(none);
         }
 
         // --- Opal ---
         Item os = new Item();
         os.action = A_OPAL_STATUS;
-        os.title = "Opal: Tunnel-Status";
+        os.title = Lang.t(this, "set.opal.status");
         os.sub = OpalManager.isConfigured(this)
-                ? OpalManager.getHost(this) : "Passwort noetig";
+                ? OpalManager.getHost(this) : Lang.t(this, "set.opal.needpw");
         items.add(os);
 
         Item opk = new Item();
-        opk.action = A_OPAL_PICK; opk.title = "Opal: VPN-Profil waehlen";
+        opk.action = A_OPAL_PICK; opk.title = Lang.t(this, "set.opal.pick");
         opk.dot = opalUp;
-        opk.sub = opalUp ? "Verbunden: " + opalActive : "Exit-Server auf dem Router auswaehlen";
+        opk.sub = opalUp ? Lang.t(this, "set.ovpn.conn") + opalActive : Lang.t(this, "set.opal.picksub");
         items.add(opk);
 
         Item op = new Item();
-        op.action = A_OPAL_PASS; op.title = "Opal: Passwort setzen";
+        op.action = A_OPAL_PASS; op.title = Lang.t(this, "set.opal.pass");
         items.add(op);
 
         Item oh = new Item();
-        oh.action = A_OPAL_HOST; oh.title = "Opal: Router-Adresse";
+        oh.action = A_OPAL_HOST; oh.title = Lang.t(this, "set.opal.host");
         oh.sub = OpalManager.getHost(this);
         items.add(oh);
 
@@ -193,14 +193,25 @@ public class SettingsActivity extends Activity {
         vi.sub = "Welche Free-VPNs sich lohnen";
         items.add(vi);
 
+        Item li = new Item();
+        li.action = A_INFO; li.arg = "lang";
+        li.title = Lang.t(this, "lang.settings") + Lang.label(this);
+        items.add(li);
+
         Item info = new Item();
         info.action = A_INFO; info.enabled = false;
-        info.title = "Rumbland 0.1.2";
-        info.sub = "Rumble-Client fuer Android TV";
+        info.title = "Rumbland " + appVersion();
+        info.sub = Lang.t(this, "set.info");
         items.add(info);
 
         if (list.getAdapter() != null) ((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
         else list.setAdapter(new ItemAdapter());
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) { return "?"; }
     }
 
     // ---------- Aktionen ----------
@@ -210,7 +221,7 @@ public class SettingsActivity extends Activity {
             case A_PROXY: toggleProxyTunnel(); break;
             case A_ROTATE:
                 ProxyManager.get(this).rotate();
-                Toast.makeText(this, "Neuer Proxy", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, Lang.t(this, "set.newproxy"), Toast.LENGTH_SHORT).show();
                 break;
             case A_MODE: cycleMode(); break;
             case A_COUNTRY: cycleCountry(); break;
@@ -227,51 +238,25 @@ public class SettingsActivity extends Activity {
             case A_OVPN_PICK: ovpnPick(); break;
             case A_OPAL_PASS: opalPassword(); break;
             case A_OPAL_HOST: opalHost(); break;
-            case A_INFO: showInfo(it.arg); break;
+            case A_INFO:
+                if ("lang".equals(it.arg)) Lang.pick(SettingsActivity.this, null);
+                else showInfo(it.arg);
+                break;
         }
     }
 
     private void showInfo(String topic) {
         String title, msg;
         if ("opal".equals(topic)) {
-            title = "Was ist Opal?";
-            msg = "Opal ist ein GL.iNet-Router mit VPN-Firmware "
-                    + "(GL.iNet Opal, aber auch Slate, Flint, Beryl, "
-                    + "Puli u.a. - die API ist identisch).\n\n"
-                    + "noetig: das Router-Admin-Passwort (root - steht "
-                    + "auf dem Aufkleber bzw. in der Router-Weboberflaeche) "
-                    + "und die Router-IP. Standard ist http://192.168.8.1; "
-                    + "hat dein Router eine andere IP, unter 'Opal: "
-                    + "Router-Adresse' eintragen. Ohne gesetzte Adresse "
-                    + "wird sie automatisch am DHCP-Gateway erkannt.\n\n"
-                    + "Der Tunnel laeuft dann netzwerkweit - PC, TV und "
-                    + "Handy gehen ueber denselben Exit.";
+            title = Lang.t(this, "info.opal.title");
+            msg = Lang.t(this, "info.opal.msg");
         } else {
-            title = "Kostenlose TCP-VPNs";
-            msg = "Fuer Geo-Blocks ein VPN mit TCP-Protokoll waehlen "
-                    + "(UDP wird in vielen Netzen gedrosselt).\n\n"
-                    + "KOSTENLOS:\n"
-                    + "- ProtonVPN Free: groesstes Free-Netz, "
-                    + "OpenVPN-Profile mit TCP-Servern\n"
-                    + "- hide.me Free: 10 GB/Monat, TCP-Server verfuegbar\n"
-                    + "- Windscribe Free: 10 GB/Monat\n"
-                    + "- VPN Jantit (vpnjantit.com): Free-OpenVPN-Accounts, "
-                    + "TCP-Port 443, unbegrenzt, 62 Laender - Account "
-                    + "haelt 7 Tage, taeglich neu erstellbar\n"
-                    + "- VPNBook (vpnbook.com): Free-OpenVPN/PPTP, TCP 443, "
-                    + "keine Registrierung - alt, nur Notfall\n"
-                    + "- VPNGate/telexy.net: oeffentliche TCP-Server, "
-                    + "keine Registrierung - unsicher, nur Notfall "
-                    + "(in SysPilot als Notfall-Fleet pflegbar)\n\n"
-                    + "GUENSTIG (Paid):\n"
-                    + "- FastestVPN: Lifetime-Deals, viele TCP-Server, "
-                    + "Apps fuer alle Geraete - beste Billig-Alternative\n\n"
-                    + "Tipp: in der OpenVPN-App oder als Opal-Exit "
-                    + "immer TCP-Profile waehlen (Namen mit 'tcp').";
+            title = Lang.t(this, "info.vpn.title");
+            msg = Lang.t(this, "info.vpn.msg");
         }
         new android.app.AlertDialog.Builder(this)
                 .setTitle(title).setMessage(msg)
-                .setPositiveButton("OK", null).show();
+                .setPositiveButton(Lang.t(this, "common.ok"), null).show();
     }
 
     private void toggleProxyTunnel() {
@@ -320,19 +305,19 @@ public class SettingsActivity extends Activity {
 
     private void opalPassword() {
         final android.widget.EditText et = new android.widget.EditText(this);
-        et.setHint("Router-Passwort");
+        et.setHint(Lang.t(this, "set.opal.pw.hint"));
         et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Opal-Passwort")
+                .setTitle(Lang.t(this, "set.opal.pw.title"))
                 .setView(et)
-                .setPositiveButton("Speichern", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton(Lang.t(this, "common.save"), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
                         OpalManager.setPassword(SettingsActivity.this, et.getText().toString().trim());
-                        Toast.makeText(SettingsActivity.this, "Opal-Passwort gespeichert", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.opal.pw.saved"), Toast.LENGTH_SHORT).show();
                     }
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
                 .show();
     }
 
@@ -340,23 +325,23 @@ public class SettingsActivity extends Activity {
         final android.widget.EditText et = new android.widget.EditText(this);
         et.setText(OpalManager.getHost(this));
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Opal-Adresse")
+                .setTitle(Lang.t(this, "set.opal.host.title"))
                 .setView(et)
-                .setPositiveButton("Speichern", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton(Lang.t(this, "common.save"), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
                         OpalManager.setHost(SettingsActivity.this, et.getText().toString().trim());
                     }
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
                 .show();
     }
 
     private void opalStatus() {
         if (!OpalManager.isConfigured(this)) {
-            Toast.makeText(this, "Erst Passwort setzen", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "set.opal.needpw2"), Toast.LENGTH_SHORT).show();
             return;
         }
-        Toast.makeText(this, "Opal: verbinde ...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Lang.t(this, "set.opal.status2"), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             public void run() {
                 OpalManager op = new OpalManager(SettingsActivity.this);
@@ -371,22 +356,22 @@ public class SettingsActivity extends Activity {
                         if (on) { up = true; opalActive = t.optString("peer_name"); }
                         sb.append(t.optString("name")).append(": ")
                                 .append(t.optString("peer_name"))
-                                .append(" (").append(on ? "an" : "aus").append(")\n");
+                                .append(" (").append(on ? Lang.t(SettingsActivity.this, "set.opal.on") : Lang.t(SettingsActivity.this, "set.opal.off")).append(")\n");
                     }
                     opalUp = up;
                     ui.post(new Runnable() { public void run() { rebuild(); }});
-                    final String r = sb.length() == 0 ? "keine Tunnel" : sb.toString().trim();
+                    final String r = sb.length() == 0 ? Lang.t(SettingsActivity.this, "set.opal.tunnels") : sb.toString().trim();
                     ui.post(new Runnable() { public void run() {
                         new android.app.AlertDialog.Builder(SettingsActivity.this)
-                                .setTitle("Opal-Status")
+                                .setTitle(Lang.t(SettingsActivity.this, "set.opal.status.title"))
                                 .setMessage(r)
-                                .setPositiveButton("OK", null)
+                                .setPositiveButton(Lang.t(SettingsActivity.this, "common.ok"), null)
                                 .show();
                     }});
                 } catch (Exception e) {
-                    final String m = e.getMessage() != null ? e.getMessage() : "Fehler";
+                    final String m = e.getMessage() != null ? e.getMessage() : Lang.t(SettingsActivity.this, "common.unknown");
                     ui.post(new Runnable() { public void run() {
-                        Toast.makeText(SettingsActivity.this, "Opal: " + m, Toast.LENGTH_LONG).show();
+                        Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.opal.fail") + m, Toast.LENGTH_LONG).show();
                     }});
                 } finally {
                     op.restoreTunnel();
@@ -398,10 +383,10 @@ public class SettingsActivity extends Activity {
     /** Opal: Tunnel holen, Exit-Kandidaten auflisten, Auswahl anwenden. */
     private void opalPick() {
         if (!OpalManager.isConfigured(this)) {
-            Toast.makeText(this, "Erst Opal-Passwort setzen", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "set.opal.needpw"), Toast.LENGTH_SHORT).show();
             return;
         }
-        Toast.makeText(this, "Opal: verbinde mit Router ...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Lang.t(this, "set.opal.status2"), Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             public void run() {
                 final OpalManager op = new OpalManager(SettingsActivity.this);
@@ -417,7 +402,7 @@ public class SettingsActivity extends Activity {
                         if (tun == null || t.optBoolean("enabled")) tun = t;
                         if (t.optBoolean("enabled")) break;
                     }
-                    if (tun == null) throw new Exception("kein VPN-Tunnel auf dem Router");
+                    if (tun == null) throw new Exception(Lang.t(SettingsActivity.this, "set.opal.nowifi"));
                     tidBox[0] = tun.optInt("tunnel_id", -1);
                     JSONObject via = tun.optJSONObject("via");
                     if (via != null && "openvpn".equals(via.optString("type", ""))) {
@@ -427,15 +412,15 @@ public class SettingsActivity extends Activity {
                     cands.addAll(op.collectCandidates(AutoGeo.getCountry(SettingsActivity.this),
                             tidBox[0]));
                 } catch (Exception e) {
-                    final String m = e.getMessage() != null ? e.getMessage() : "Fehler";
+                    final String m = e.getMessage() != null ? e.getMessage() : Lang.t(SettingsActivity.this, "common.unknown");
                     ui.post(new Runnable() { public void run() {
-                        Toast.makeText(SettingsActivity.this, "Opal: " + m, Toast.LENGTH_LONG).show();
+                        Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.opal.fail") + m, Toast.LENGTH_LONG).show();
                     }});
                     return;
                 }
                 if (cands.isEmpty()) {
                     ui.post(new Runnable() { public void run() {
-                        Toast.makeText(SettingsActivity.this, "Opal: keine OVPN-Exits gefunden",
+                        Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.opal.noexit"),
                                 Toast.LENGTH_LONG).show();
                     }});
                     return;
@@ -448,21 +433,21 @@ public class SettingsActivity extends Activity {
                         OpalManager.ExitCandidate cc = cands.get(i);
                         boolean active = cc.groupId == vg && cc.clientId == vc;
                         names[i] = (active ? "\u25CF " : "") + cc.label()
-                                + (active ? " (aktiv)" : "");
+                                + (active ? " (" + Lang.t(SettingsActivity.this, "set.ovpn.activ") + ")" : "");
                     }
                     new android.app.AlertDialog.Builder(SettingsActivity.this)
-                            .setTitle("Opal: Exit waehlen")
+                            .setTitle(Lang.t(SettingsActivity.this, "set.opal.pick.title"))
                             .setItems(names, new android.content.DialogInterface.OnClickListener() {
                                 public void onClick(android.content.DialogInterface d, int w) {
                                     applyOpalCandidate(op, cands.get(w));
                                 }
                             })
-                            .setNeutralButton("Tunnel aus", new android.content.DialogInterface.OnClickListener() {
+                            .setNeutralButton(Lang.t(SettingsActivity.this, "set.opal.off"), new android.content.DialogInterface.OnClickListener() {
                                 public void onClick(android.content.DialogInterface d, int w) {
                                     opalTunnelOff(op, tid);
                                 }
                             })
-                            .setNegativeButton("Abbrechen", null)
+                            .setNegativeButton(Lang.t(SettingsActivity.this, "common.cancel"), null)
                             .show();
                 }});
             }
@@ -471,7 +456,7 @@ public class SettingsActivity extends Activity {
 
     /** Gewaehlten Opal-Exit setzen + Tunnel toggeln + Status pruefen. */
     private void applyOpalCandidate(final OpalManager op, final OpalManager.ExitCandidate c) {
-        Toast.makeText(this, "Opal: verbinde " + c.name + " ...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Lang.t(this, "set.opal.conn") + c.name + " ...", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
@@ -496,7 +481,8 @@ public class SettingsActivity extends Activity {
                 if (up) { opalUp = true; opalActive = c.name; }
                 ui.post(new Runnable() { public void run() {
                     Toast.makeText(SettingsActivity.this,
-                            up ? "Opal verbunden: " + c.name : "Opal: " + c.name + " fehlgeschlagen",
+                            up ? Lang.t(SettingsActivity.this, "set.opal.conn2") + c.name
+                                    : Lang.t(SettingsActivity.this, "set.opal.fail") + c.name + " (" + Lang.t(SettingsActivity.this, "common.unknown") + ")",
                             Toast.LENGTH_LONG).show();
                     rebuild();
                 }});
@@ -512,7 +498,7 @@ public class SettingsActivity extends Activity {
                 opalUp = false; opalActive = "";
                 op.restoreTunnel();
                 ui.post(new Runnable() { public void run() {
-                    Toast.makeText(SettingsActivity.this, "Opal-Tunnel aus", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(SettingsActivity.this, Lang.t(SettingsActivity.this, "set.opal.off"), Toast.LENGTH_SHORT).show();
                     rebuild();
                 }});
             }
@@ -525,19 +511,19 @@ public class SettingsActivity extends Activity {
         if (!ovpn.isPermitted()) { ovpn.requestApiAccess(); return; }
         final List<de.blinkt.openvpn.api.APIVpnProfile> ps = ovpn.getProfiles();
         if (ps == null || ps.isEmpty()) {
-            Toast.makeText(this, "Keine OVPN-Profile", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this, "set.ovpn.none"), Toast.LENGTH_SHORT).show();
             return;
         }
         final String activeUuid = ovpn.isConnected() ? ovpn.getConnectedUuid() : "";
         String[] names = new String[ps.size()];
         for (int i = 0; i < ps.size(); i++) {
             de.blinkt.openvpn.api.APIVpnProfile p = ps.get(i);
-            String n = p.mName == null || p.mName.isEmpty() ? "Profil" : p.mName;
+            String n = p.mName == null || p.mName.isEmpty() ? Lang.t(this, "set.ovpn.profil") : p.mName;
             boolean active = p.mUUID != null && p.mUUID.equals(activeUuid);
-            names[i] = (active ? "\u25CF " : "") + n + (active ? " (aktiv)" : "");
+            names[i] = (active ? "\u25CF " : "") + n + (active ? " (" + Lang.t(this, "set.ovpn.activ") + ")" : "");
         }
         new android.app.AlertDialog.Builder(this)
-                .setTitle("OVPN: Profil waehlen")
+                .setTitle(Lang.t(this, "set.ovpn.pick.title"))
                 .setItems(names, new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
                         de.blinkt.openvpn.api.APIVpnProfile p = ps.get(w);
@@ -545,12 +531,12 @@ public class SettingsActivity extends Activity {
                         else ovpn.startProfile(p.mUUID);
                     }
                 })
-                .setNeutralButton("Trennen", new android.content.DialogInterface.OnClickListener() {
+                .setNeutralButton(Lang.t(this, "set.ovpn.off"), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
                         ovpn.disconnect();
                     }
                 })
-                .setNegativeButton("Abbrechen", null)
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
                 .show();
     }
 

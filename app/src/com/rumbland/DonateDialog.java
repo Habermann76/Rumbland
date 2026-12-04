@@ -29,19 +29,6 @@ public class DonateDialog {
 
     private static final String KOFI_URL = "https://ko-fi.com/Habermann76";
 
-    private static final String PURPOSE =
-            "Rumbland - ein kleiner Rumble-Client fuer den TV.\n\n"
-            + "Eigentlich habe ich die App gebaut, um mit einer guten "
-            + "Freundin Wrestling zu schauen. Dabei habe ich auf "
-            + "Rumble so viel Interessantes entdeckt, dass ein "
-            + "richtiger Client her musste.\n\n"
-            + "Die App ist in meiner Freizeit entstanden - 'Vibe "
-            + "Coding' macht zwar Spass, kostet aber auch etwas. "
-            + "Wenn Herbert und die kostenlosen API-Keys nicht "
-            + "mehr reichen, hilft ein kleiner Beitrag auf Ko-fi: "
-            + "fuer mehr Kaffee und L-Theanin.\n\n"
-            + "Danke fuers Ausprobieren!";
-
     public static void show(final Activity act) {
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -49,7 +36,7 @@ public class DonateDialog {
         root.setBackgroundColor(Brand.BG);
 
         TextView txt = new TextView(act);
-        txt.setText(PURPOSE);
+        txt.setText(Lang.t(act, "d.purpose"));
         txt.setTextColor(Color.WHITE);
         txt.setTextSize(13);
         txt.setLineSpacing(0, 1.12f);
@@ -84,12 +71,12 @@ public class DonateDialog {
         loadQr(act, qr);
 
         new AlertDialog.Builder(act)
-                .setTitle("Rumbland - Unterstuetzen?")
+                .setTitle(Lang.t(act, "d.title"))
                 .setView(root)
-                .setPositiveButton("Ko-fi oeffnen", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton(Lang.t(act, "d.kofi"), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) { openKofi(act); }
                 })
-                .setNegativeButton("Spaeter", null)
+                .setNegativeButton(Lang.t(act, "common.later"), null)
                 .show();
     }
 
