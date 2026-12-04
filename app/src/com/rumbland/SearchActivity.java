@@ -53,7 +53,7 @@ public class SearchActivity extends Activity {
         Store.init(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(18, 18, 22));
+        root.setBackgroundColor(Brand.BG);
         root.setPadding(40, 28, 40, 28);
 
         // Suchzeile
@@ -68,7 +68,7 @@ public class SearchActivity extends Activity {
         input.setSingleLine(true);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-        input.setBackgroundColor(Color.rgb(35, 35, 45));
+        input.setBackgroundColor(Brand.INPUT);
         input.setPadding(24, 12, 24, 12);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         ilp.rightMargin = 16;

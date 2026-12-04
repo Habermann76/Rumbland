@@ -65,7 +65,7 @@ public class GridActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(18, 18, 22));
+        root.setBackgroundColor(Brand.BG);
         root.setPadding(40, 28, 40, 28);
 
         LinearLayout header = new LinearLayout(this);

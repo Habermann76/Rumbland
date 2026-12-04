@@ -47,11 +47,11 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `PlayerActivity` — `media.details` → Qualitaets-Dialog (mp4
  preferred, HLS fallback) → ExoPlayer. DPAD links/rechts = ±10s,
   CENTER = Play/Pause, BACK = Schluss.
-- `LoginActivity` — `user.get_salts` (MIT `response_type=session`,
-  sonst salts:false/400!) → `RumbleHash.loginHashes` (MD5Ex-Port,
-  verifiziert gegen thelabcat/cocorum utils.py) →
-  `user.2fa.first_step` (totp_id => 2FA, wird abgelehnt) →
-  `user.login` → Session-Cookie `u_s`.
+- `LoginActivity` — zwei Wege: **TV-Pairing** ("Per Code
+  anmelden" → `roku.link.code_get`/`code_verify`, Code wird auf
+  rumble.com/tv eingegeben, Session via Set-Cookie u_s) und
+  Passwort-Login (`user.get_salts`+`RumbleHash`+`user.login`,
+  Endpoint aktuell tot — salts:false).
 - `SettingsActivity` — eine Zeile = eine Aktion (ADHS-tauglich),
   Status als Unterzeile. Proxy-Tunnel an/aus, Rotieren, Auto-Modus
   (off/proxy/vpn/opal), Auto-Land, OVPN-Profil-Waehler (Dialog,
@@ -109,11 +109,24 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `category.list` → data.items[] mit slug; `category.videos` liefert
   aktuell IMMER leer (Parameter-Problem, ungelöst)
 - `shorts.feed`, `search.autocomplete`
-- Auth (POST form): `user.get_salts`→data.salts[] (Array!) —
-  **braucht `response_type=session` als Query-Param**, ohne ihn
-  kommt salts:false oder 400. `user.2fa.first_step` (legacy_password,
-  login, password=hashes, redirect_uri) → totp_id = 2FA aktiv.
-  `user.login`→data.session, Cookie `u_s=<session>` bei allen Calls
+- Auth: **service.php verlangt App-UA** ("Rumble/2.12.1") —
+  Browser-UA ⇒ 400 "invalid username or password" (Bot-Schutz,
+  irreführende Meldung). RumbleApi.UA ist korrekt.
+- Login (offizielle APK com.rumble.battles, jadx-decompiliert):
+  - **TV-Pairing (implementiert):** `roku.link.code_get` (form
+    deviceID=<android_id>) → data.regCode, retryInterval=5s,
+    retryDuration=600s; Code-Eingabe auf **rumble.com/tv**;
+    Poll `roku.link.code_verify` (form regCode) → data.status
+    "incomplete"/"success"/"failure"; Session als **Set-Cookie
+    u_s** (rawCall.lastSetCookie, cookies sind listenwert).
+  - Password: `login.php?gus=<username>` (GET → Salts-Array) +
+    `login.php` POST — funktioniert, aber Body-Felder nicht
+    rekonstruiert (nutze Pairing).
+  - `user.get_salts`/`user.login`/`user.2fa.first_step` via
+    service.php sind TOT (salts:false/400) — nicht verwenden.
+  - Google-SSO: `auth/api/magic-login?token=` — Token-Herkunft
+    (Google Sign-In → Rumble-Tausch) nicht rekonstruiert;
+    Pairing deckt Google-Account-Nutzer ab.
 - `user.subscribe` → Query `api=2`, Form: slug/type(channel|user)/
   action(subscribe|unsubscribe); slug = URL-Segment (/c/X → X)
 - `playlist.add_video`/`delete_video` → playlist_id=watch-later,
@@ -136,10 +149,12 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   `getCallingPackage()` — NUR via `startActivityForResult`
   (`OvpnManager.REQ_API`=99) starten, `startActivity` ⇒ Dialog
   finished sofort (sah aus wie „App öffnet sich nicht").
-- Google-Login (OAuth) nicht implementiert — nur user/pass.
-  Offizielle Rumble-App = `com.rumble.battles` v3.25 (Phone-App,
-  16:9-verzerrt auf ATV); APKMirror blockiert per CF+Connection-
-  Reset, apk20.com ist JS-only — Download currently unloesbar.
+- Google-Login: nicht direkt, aber TV-Pairing auf rumble.com/tv
+  nutzt die Website-Session → Google-Account-Login abgedeckt.
+- Offizielle Rumble-App = `com.rumble.battles` v2.12.1 (Phone-App,
+  16:9-verzerrt auf ATV — nicht als UI-Vorbild nutzbar, aber per
+  jadx analysiert: LoginApi/RumbleSSOLoginApi/DTOs).
+  Download via APKPure XAPK → BrowserOS neo (CF-Bypass).
 - Offizielle Rumble-APK ist Phone-only (16:9-Verzerrung auf ATV) —
   nicht als Referenz nutzbar.
 - Video ohne streams: `is_processing` oder nur-HLS — api=7-Fallback

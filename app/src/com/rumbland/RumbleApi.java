@@ -25,6 +25,7 @@ public class RumbleApi {
     public String session = "";   // u_s cookie value
     public String username = "";
     public static volatile String lastBlock = null; // gesetzt bei Geo-/Bot-Block
+    public volatile String lastSetCookie = null;    // Set-Cookie-Header der letzten Response
 
     /** Wird geworfen wenn Rumble den Request regional blockt. */
     public static class GeoBlockedException extends Exception {
@@ -71,6 +72,9 @@ public class RumbleApi {
             body = bos.toByteArray();
         }
         int code = c.getResponseCode();
+        // Set-Cookie komplett einsammeln (kann mehrfach vorkommen: __cf_bm, u_s, ...)
+        java.util.List<String> cookies = c.getHeaderFields().get("Set-Cookie");
+        lastSetCookie = cookies == null ? null : android.text.TextUtils.join("; ", cookies);
         InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
         String text = in == null ? "" : new String(readAll(in), "UTF-8");
         c.disconnect();
@@ -212,6 +216,7 @@ public class RumbleApi {
         JSONObject saltsResp = post("user.get_salts",
                 p("username", user, "response_type", "session"));
         JSONArray salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
+        android.util.Log.i("Rumbland", "get_salts -> " + saltsResp);
         if (salts == null || salts.length() < 3) {
             // salts kann boolean false sein (unbekannter Account)
             throw new Exception("Keine Salts erhalten"
@@ -244,6 +249,48 @@ public class RumbleApi {
     public void restoreSession(String sess, String user) {
         session = sess == null ? "" : sess;
         username = user == null ? "" : user;
+    }
+
+    // ---------- TV-Pairing-Login (roku.link.code_get/code_verify) ----------
+
+    /** Holt einen Pairing-Code; liefert data-Objekt (regCode, retryInterval, retryDuration). */
+    public JSONObject pairingCodeGet(String deviceId) throws Exception {
+        JSONObject r = post("roku.link.code_get", p("deviceID", deviceId));
+        if (r == null) throw new Exception("Kein Pairing-Code erhalten");
+        return r;
+    }
+
+    /**
+     * Prueft den Code. Rueckgabe: "incomplete" | "success" | "failure".
+     * Bei "success" ist session/username bereits gesetzt und gespeichert.
+     */
+    public String pairingCodeVerify(String regCode) throws Exception {
+        JSONObject r = post("roku.link.code_verify", p("regCode", regCode));
+        JSONObject d = r == null ? null : r.optJSONObject("data");
+        if (d == null) throw new Exception("Ungueltige Verify-Antwort");
+        String status = d.optString("status", "");
+        if (!"success".equalsIgnoreCase(status)) return status;
+        // Session-Cookie u_s aus Set-Cookie extrahieren
+        String sc = lastSetCookie;
+        String sess = null;
+        if (sc != null) {
+            for (String part : sc.split(";")) {
+                String t = part.trim();
+                if (t.startsWith("u_s=")) { sess = t.substring(4); break; }
+            }
+        }
+        JSONObject user = d.optJSONObject("user");
+        String uname = user == null ? "" : user.optString("userName", user.optString("username", ""));
+        if (sess == null || sess.isEmpty()) {
+            // Fallback: user-Objekt ohne Cookie -> Session evtl. im Body
+            sess = d.optString("session", "");
+        }
+        if (sess == null || sess.isEmpty()) throw new Exception("Kein Session-Token in Antwort");
+        android.util.Log.i("Rumbland", "pairing success user=" + uname + " cookie=" + sc);
+        session = sess;
+        username = uname;
+        Store.get().saveSession(sess, uname);
+        return "success";
     }
 
     // ---------- Account-Aktionen (Session noetig) ----------

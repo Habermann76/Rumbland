@@ -12,6 +12,8 @@ public class Brand {
     public static final int BG = Color.rgb(18, 18, 22);
     public static final int CELL = Color.rgb(30, 30, 38);
     public static final int CELL_HI = Color.rgb(40, 46, 38);
+    public static final int INPUT = Color.rgb(35, 35, 45);
+    public static final int ACCENT = GREEN;
 
     /** GradientDrawable fuer Zell-Hintergrund (Fokus = gruener Rahmen). */
     public static android.graphics.drawable.GradientDrawable cellBg(boolean focused) {
