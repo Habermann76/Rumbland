@@ -2,3 +2,4 @@ android-sdk/
 out/
 *.apk
 *.keystore
+Rumbland.apk.idsig
