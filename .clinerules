@@ -21,10 +21,14 @@ Kurzfassung:
 - **„Rumble-API"**: service.php-Methoden, Parameter und Response-Shapes.
   `category.videos` liefert leer, `playlist.get` ungetestet — nicht als
   „kaputt" melden, wenn dort als offen gelistet.
-- **Login/Auth**: `user.get_salts` braucht `response_type=session`,
-  Login ist 2-stufig (`user.2fa.first_step` → `user.login`),
-  Hash-Algorithmus = MD5Ex-Port in `RumbleHash.java` (verifiziert
-  gegen cocorum/utils.py). 2FA wird aktuell abgelehnt.
+- **Login/Auth (VERIFIZIERT):** Salts IMMER via `login.php?gus=`
+  (service.php `user.get_salts` ist auf Android soft-geblockt →
+  `salts:false`); `user.login` POST liefert `u_s`-Cookie.
+  Hash-Algorithmus = MD5Ex-Port in `RumbleHash.java`.
+  TV-Pairing (`roku.link.code_get/code_verify`) läuft NUR über
+  `RumbleApi.okPost()` (okhttp 3.12.13 + okio in app/libs —
+  HttpURLConnection wird dort mit „Can't generate code" geblockt).
+  Pairing-Code wird auf **rumble.com/pair** eingegeben (nicht /tv!).
 - **GeoBlock/Tunnel**: `GeoBlockedException` (403/451/CF) →
   `GeoAuto.ensureTunnel`; Proxy-VPN und Opal sind sich ausschliessend
   (Doppel-VPN = Buffern). Auto-Modi: off/proxy/vpn/opal.

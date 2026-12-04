@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
@@ -48,6 +49,9 @@ public class GridActivity extends Activity {
     private int page = 1;
     private GridView grid;
     private TextView titleTxt, statusTxt;
+    private Button followBtn;
+    private boolean chanFollowed;
+    private String chanSlug = "", chanType = "channel";
     private int geoRetries;
     private int selPos = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -77,6 +81,23 @@ public class GridActivity extends Activity {
         titleTxt.getPaint().setFakeBoldText(true);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         header.addView(titleTxt, tlp);
+        // Folgen-Button auf Kanal-/Collections-Seiten (nur bei Login)
+        if ((mode.equals("channel") || mode.equals("collection"))
+                && RumbleApi.get().loggedIn() && id != null && !id.isEmpty()) {
+            followBtn = new Button(this);
+            followBtn.setText("Folgen");
+            followBtn.setTextSize(15);
+            followBtn.setBackgroundColor(Brand.INPUT);
+            followBtn.setTextColor(Brand.GREEN);
+            followBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { toggleChannelFollow(); }
+            });
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            flp.setMargins(16, 0, 16, 0);
+            header.addView(followBtn, flp);
+            loadChannelMeta();
+        }
         statusTxt = new TextView(this);
         statusTxt.setTextColor(Color.GRAY);
         statusTxt.setTextSize(14);
@@ -194,30 +215,29 @@ public class GridActivity extends Activity {
                             arr = api.liveVideos((pg - 1) * PAGE, PAGE).optJSONArray("items");
                             break;
                         case "featured": {
-                            // items[].featured_video = echtes Top-Video
-                            // (mit Streams + by) -> als Video-Kacheln.
-                            // items ohne featured_video = reine Kanaele -> ueberspringen.
-                            JSONObject d = api.featured();
-                            JSONArray items = d == null ? null : d.optJSONArray("items");
-                            final JSONArray fi = items;
+                            // pills&with_videos=1: 13 Collections x ~7
+                            // echte Videos (fid+thumbnail+by, Streams via
+                            // media.details nachgeladen). video_collection.
+                            // featured selbst liefert nur Kanaele.
+                            JSONObject d = api.pillsWithVideos();
+                            JSONArray colls = d == null ? null : d.optJSONArray("collections");
+                            final JSONArray fi = colls;
                             ui.post(new Runnable() { public void run() {
                                 if (fi != null) {
                                     for (int i = 0; i < fi.length(); i++) {
-                                        JSONObject o = fi.optJSONObject(i);
-                                        if (o == null) continue;
-                                        JSONObject fv = o.optJSONObject("featured_video");
-                                        if (fv == null) continue;
-                                        V v = V.fromMedia(fv);
-                                        v.channelName = o.optString("name", v.channelName);
-                                        if (v.channelCollId.isEmpty())
-                                            v.channelCollId = o.optString("id", "");
-                                        if (v.channelType.isEmpty())
-                                            v.channelType = o.optString("type", "channel");
-                                        if (v.channelSlug.isEmpty())
-                                            v.channelSlug = o.optString("slug", "");
-                                        boolean dup = false;
-                                        for (V x : videos) if (x.fid != 0 && x.fid == v.fid) { dup = true; break; }
-                                        if (!dup) videos.add(v);
+                                        JSONObject c = fi.optJSONObject(i);
+                                        if (c == null) continue;
+                                        JSONArray vids = c.optJSONArray("videos");
+                                        if (vids == null) continue;
+                                        for (int j = 0; j < vids.length(); j++) {
+                                            JSONObject it = vids.optJSONObject(j);
+                                            if (it == null) continue;
+                                            V v = V.fromMedia(it);
+                                            if (v.fid == 0) continue;
+                                            boolean dup = false;
+                                            for (V x : videos) if (x.fid == v.fid) { dup = true; break; }
+                                            if (!dup) videos.add(v);
+                                        }
                                     }
                                 }
                                 hasMore = false;
@@ -491,6 +511,55 @@ public class GridActivity extends Activity {
         i.putExtra("id", cid);
         i.putExtra("name", v.channelName);
         startActivity(i);
+    }
+
+    /** Laedt slug/type/followed der Collection fuer den Header-Button. */
+    private void loadChannelMeta() {
+        final String cid = id;
+        io.execute(new Runnable() { public void run() {
+            try {
+                JSONObject m = RumbleApi.get().collectionMeta(cid);
+                if (m == null) return;
+                final boolean fol = m.optBoolean("followed", false);
+                final String sl = m.optString("slug", "");
+                final String ty = m.optString("type", "channel");
+                ui.post(new Runnable() { public void run() {
+                    chanFollowed = fol;
+                    chanSlug = sl;
+                    chanType = ty;
+                    if (followBtn != null) followBtn.setText(fol ? "Entfolgen" : "Folgen");
+                }});
+            } catch (Exception e) {
+                android.util.Log.w("Rumbland", "collectionMeta failed", e);
+            }
+        }});
+    }
+
+    private void toggleChannelFollow() {
+        if (!RumbleApi.get().loggedIn() || chanSlug.isEmpty()) {
+            Toast.makeText(this, "Kanal-Info noch nicht geladen", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean add = !chanFollowed;
+        followBtn.setEnabled(false);
+        statusTxt.setText(add ? "Folge..." : "Entfolge...");
+        io.execute(new Runnable() { public void run() {
+            try {
+                RumbleApi.get().subscribe(chanType, chanSlug, add);
+                chanFollowed = add;
+                ui.post(new Runnable() { public void run() {
+                    followBtn.setEnabled(true);
+                    followBtn.setText(add ? "Entfolgen" : "Folgen");
+                    statusTxt.setText(videos.size() + " Videos");
+                    Toast.makeText(GridActivity.this, add ? "Gefolgt" : "Entfolgt", Toast.LENGTH_SHORT).show();
+                }});
+            } catch (Exception e) {
+                ui.post(new Runnable() { public void run() {
+                    followBtn.setEnabled(true);
+                    Toast.makeText(GridActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }});
+            }
+        }});
     }
 
     private void toggleFollow(V v) {

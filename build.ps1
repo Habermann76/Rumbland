@@ -7,6 +7,8 @@ $bt = Join-Path $sdk 'build-tools\34.0.0'
 $plat = Join-Path $sdk 'platforms\android-34\android.jar'
 $aarClasses = Join-Path $root 'app\libs\aar-x\classes'
 $media3Jar = Join-Path $root 'app\libs\media3-all.jar'
+$okhttpJar = Join-Path $root 'app\libs\okhttp-3.12.13.jar'
+$okioJar = Join-Path $root 'app\libs\okio-1.17.2.jar'
 $hevAar = Join-Path $root 'app\libs\hev-socks5-tunnel.aar'
 $src = Join-Path $root 'app\src'
 $assets = Join-Path $root 'app\assets'
@@ -25,7 +27,7 @@ Write-Host '[2/6] javac' -ForegroundColor Cyan
 $javaFiles = Get-ChildItem -Recurse -Filter *.java $src | ForEach-Object { $_.FullName }
 & 'C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot\bin\javac.exe' `
     -source 8 -target 8 -nowarn -encoding UTF-8 `
-    -cp "$plat;$aarClasses;$media3Jar" -d $classes @javaFiles
+    -cp "$plat;$aarClasses;$media3Jar;$okhttpJar;$okioJar" -d $classes @javaFiles
 if ($LASTEXITCODE -ne 0) { throw 'javac failed' }
 
 Write-Host '[3/6] d8 (dex)' -ForegroundColor Cyan
@@ -37,6 +39,8 @@ $lines = @('--release', '--min-api', '26', '--lib', $plat, '--output', $dexdir,
 $lines += $classFiles
 $lines += $hevAar
 $lines += $media3Jar
+$lines += $okhttpJar
+$lines += $okioJar
 Set-Content -Path $d8args -Value $lines -Encoding ASCII
 & 'C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot\bin\java.exe' `
     -cp (Join-Path $bt 'lib\d8.jar') com.android.tools.r8.D8 "@$d8args"

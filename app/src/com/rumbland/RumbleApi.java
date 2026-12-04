@@ -28,6 +28,76 @@ public class RumbleApi {
     public volatile String lastSetCookie = null;    // Set-Cookie-Header der letzten Response
     private final Map<String, String> cookies = new HashMap<>(); // Cookie-Jar (__cf_bm, u_s, a_s)
 
+    // okhttp-Client fuer auth-kritische Calls: HttpURLConnection/Conscrypt
+    // wird von Rumble auf manchen Endpunkten soft-geblockt
+    // (get_salts -> salts:false, code_get -> "Can't generate code"),
+    // okhttp hat anderen Header-Satz + HTTP/2.
+    private static okhttp3.OkHttpClient ok;
+    private static okhttp3.OkHttpClient okClient() {
+        if (ok == null) {
+            ok = new okhttp3.OkHttpClient.Builder()
+                    .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    .build();
+        }
+        return ok;
+    }
+
+    /** POST via okhttp (Form-Body, Parameter zusaetzlich in Query). */
+    private JSONObject okPost(String method, Map<String, String> params) throws Exception {
+        StringBuilder qs = new StringBuilder("name=").append(URLEncoder.encode(method, "UTF-8"));
+        okhttp3.FormBody.Builder fb = new okhttp3.FormBody.Builder();
+        if (params != null) {
+            for (Map.Entry<String, String> e : params.entrySet()) {
+                if (e.getValue() == null) continue;
+                qs.append('&').append(URLEncoder.encode(e.getKey(), "UTF-8"))
+                  .append('=').append(URLEncoder.encode(e.getValue(), "UTF-8"));
+                fb.add(e.getKey(), e.getValue());
+            }
+        }
+        okhttp3.Request.Builder rb = new okhttp3.Request.Builder()
+                .url(BASE + "?" + qs)
+                .post(fb.build())
+                .header("User-Agent", UA)
+                .header("Accept", "application/json")
+                .header("Referer", "https://rumble.com/");
+        if (!cookies.isEmpty()) {
+            StringBuilder cb = new StringBuilder();
+            for (Map.Entry<String, String> e : cookies.entrySet()) {
+                if (cb.length() > 0) cb.append("; ");
+                cb.append(e.getKey()).append('=').append(e.getValue());
+            }
+            rb.header("Cookie", cb.toString());
+        }
+        okhttp3.Response resp = okClient().newCall(rb.build()).execute();
+        try {
+            String text = resp.body() != null ? resp.body().string() : "";
+            // Set-Cookie einsammeln (mehrere Header moeglich)
+            java.util.List<String> sc = resp.headers().values("Set-Cookie");
+            lastSetCookie = sc.isEmpty() ? null : android.text.TextUtils.join("; ", sc);
+            if (!sc.isEmpty()) {
+                for (String s : sc) {
+                    int semi = s.indexOf(';');
+                    String pair = semi > 0 ? s.substring(0, semi) : s;
+                    int eq = pair.indexOf('=');
+                    if (eq > 0) cookies.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+                }
+            }
+            int code = resp.code();
+            if (code >= 400) throw new Exception("HTTP " + code);
+            JSONObject root = new JSONObject(text);
+            JSONArray errs = root.optJSONArray("errors");
+            if (errs != null && errs.length() > 0) {
+                JSONObject e0 = errs.optJSONObject(0);
+                throw new Exception(e0 != null ? e0.optString("message", "API-Fehler") : "API-Fehler");
+            }
+            JSONObject data = root.optJSONObject("data");
+            return data != null ? data : root;
+        } finally {
+            resp.close();
+        }
+    }
+
     /** Wird geworfen wenn Rumble den Request regional blockt. */
     public static class GeoBlockedException extends Exception {
         public GeoBlockedException(String m) { super(m); }
@@ -58,6 +128,9 @@ public class RumbleApi {
         c.setRequestProperty("User-Agent", UA);
         c.setRequestProperty("Accept", "application/json");
         c.setRequestProperty("Referer", "https://rumble.com/");
+        // okhttp-Style: die App sendet immer Accept-Encoding — fehlender
+        // Header ist ein Bot-Tell (code_get -> "Can't generate code").
+        c.setRequestProperty("Accept-Encoding", "gzip");
         if (!cookies.isEmpty()) {
             StringBuilder cb = new StringBuilder();
             for (Map.Entry<String, String> e : cookies.entrySet()) {
@@ -80,6 +153,10 @@ public class RumbleApi {
             body = bos.toByteArray();
         }
         int code = c.getResponseCode();
+        if (method.contains("get_salts")) {
+            android.util.Log.i("Rumbland", "REQ " + method + " qs=" + qs
+                    + (body != null ? " body=" + new String(body, "UTF-8") : ""));
+        }
         // Set-Cookie einsammeln (kann mehrfach vorkommen: __cf_bm, u_s, a_s, ...)
         java.util.List<String> cookieList = c.getHeaderFields().get("Set-Cookie");
         lastSetCookie = cookieList == null ? null : android.text.TextUtils.join("; ", cookieList);
@@ -92,7 +169,7 @@ public class RumbleApi {
             }
         }
         InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        String text = in == null ? "" : new String(readAll(in), "UTF-8");
+        String text = in == null ? "" : new String(readAll(decompress(in, c)), "UTF-8");
         c.disconnect();
         // Geo-/Bot-Block erkennen (403/451, Cloudflare-Challenge, Access-Denied)
         String low = text == null ? "" : text.toLowerCase(java.util.Locale.ROOT);
@@ -125,6 +202,44 @@ public class RumbleApi {
         return data != null ? data : root;
     }
 
+    /** GET login.php?gus=<user> -> rohes JSON-Array mit 3 Salts (App-Weg). */
+    private JSONArray fetchSaltsLoginPhp(String user) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(BASE.replace("service.php", "login.php")
+                + "?gus=" + URLEncoder.encode(user, "UTF-8")).openConnection();
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("Referer", "https://rumble.com/");
+            c.setRequestProperty("Accept-Encoding", "gzip");
+            if (!cookies.isEmpty()) {
+                StringBuilder cb = new StringBuilder();
+                for (Map.Entry<String, String> e : cookies.entrySet()) {
+                    if (cb.length() > 0) cb.append("; ");
+                    cb.append(e.getKey()).append('=').append(e.getValue());
+                }
+                c.setRequestProperty("Cookie", cb.toString());
+            }
+            int code = c.getResponseCode();
+            java.util.List<String> cookieList = c.getHeaderFields().get("Set-Cookie");
+            if (cookieList != null) {
+                for (String sc : cookieList) {
+                    int semi = sc.indexOf(';');
+                    String pair = semi > 0 ? sc.substring(0, semi) : sc;
+                    int eq = pair.indexOf('=');
+                    if (eq > 0) cookies.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+                }
+            }
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            String text = in == null ? "" : new String(readAll(decompress(in, c)), "UTF-8");
+            if (code != 200) throw new Exception("HTTP " + code);
+            return new JSONArray(text);
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** GET-Call: liefert data-Objekt oder null. */
     public JSONObject call(String method, Map<String, String> params) throws Exception {
         return rawCall(method, params, false);
@@ -140,6 +255,16 @@ public class RumbleApi {
         Map<String, String> m = new HashMap<>();
         for (int i = 0; i + 1 < kv.length; i += 2) m.put(String.valueOf(kv[i]), String.valueOf(kv[i + 1]));
         return m;
+    }
+
+    /** Content-Encoding: gzip -> GZIPInputStream, sonst unveraendert. */
+    private static InputStream decompress(InputStream in, HttpURLConnection c) throws Exception {
+        if (in == null) return null;
+        String enc = c.getContentEncoding();
+        if (enc != null && enc.toLowerCase(java.util.Locale.ROOT).contains("gzip")) {
+            return new java.util.zip.GZIPInputStream(in);
+        }
+        return in;
     }
 
     private static byte[] readAll(InputStream in) throws Exception {
@@ -207,6 +332,16 @@ public class RumbleApi {
         return call("video_collection.pills", null);
     }
 
+    /** pills&with_videos=1 -> data.collections[] mit videos[] (je ~7). */
+    public JSONObject pillsWithVideos() throws Exception {
+        return call("video_collection.pills", p("with_videos", "1"));
+    }
+
+    /** video_collection.meta&id=_c… -> slug/type/name/followed. */
+    public JSONObject collectionMeta(String collId) throws Exception {
+        return call("video_collection.meta", p("id", collId));
+    }
+
     public JSONObject collectionSearch(String q) throws Exception {
         return call("video_collection.search", p("query", q));
     }
@@ -228,31 +363,46 @@ public class RumbleApi {
     /** Login: get_salts -> password_hashes -> 2fa.first_step -> user.login.
      *  Gibt Session zurueck. */
     public boolean login(String user, String pass) throws Exception {
-        // WICHTIG: KEIN response_type-Param — mit ihm kommt 400/salts:false!
-        // Rumble rate-limitet Auth-Calls hart -> bis zu 4 Versuche mit Pause.
-        JSONObject saltsResp = null;
+        // Frische Jar: alter __cf_bm (andere Exit-IP nach VPN-Wechsel)
+        // liefert salts:false ohne neue Cookie-Rotation -> Endlosschleife.
+        cookies.clear();
+        // DEBUG: TV-Egress-IP loggen (VpnService umgeht_PROXY sonst)
+        try {
+            HttpURLConnection ic = (HttpURLConnection) new URL("https://api.ipify.org").openConnection();
+            ic.setConnectTimeout(8000); ic.setReadTimeout(8000);
+            String ip = new String(readAll(ic.getInputStream()), "UTF-8").trim();
+            android.util.Log.i("Rumbland", "egress-ip=" + ip);
+            ic.disconnect();
+        } catch (Exception ie) { android.util.Log.w("Rumbland", "egress-ip failed", ie); }
+        // Salts: BEVORZUGT login.php?gus= (offizieller App-Weg, einfacher GET,
+        // liefert rohes JSON-Array). service.php user.get_salts blockt
+        // Android-Conscrypt-TLS mit {"salts":false} -> nur Fallback.
         JSONArray salts = null;
-        for (int attempt = 0; attempt < 4; attempt++) {
-            if (attempt > 0) {
-        // __cf_bm muss geeint werden: Versuch 1 liefert 400, Versuch 2
-        // mit dem Cookie aus Versuch 1 liefert Salts -> Jar BEHALTEN.
-                try { Thread.sleep(1500 + attempt * 1500); } catch (InterruptedException ie) {}
-            }
-            try {
-                saltsResp = post("user.get_salts", p("username", user));
-            } catch (Exception e) {
-                android.util.Log.w("Rumbland", "get_salts try" + attempt + " failed", e);
-                saltsResp = null;
-            }
-            android.util.Log.i("Rumbland", "get_salts try" + attempt + " -> " + saltsResp);
-            salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
-            if (salts != null && salts.length() >= 3) break;
-            salts = null;
+        try {
+            salts = fetchSaltsLoginPhp(user);
+            android.util.Log.i("Rumbland", "login.php?gus salts -> " + salts);
+        } catch (Exception e) {
+            android.util.Log.w("Rumbland", "login.php?gus fehlgeschlagen", e);
         }
         if (salts == null || salts.length() < 3) {
-            // salts kann boolean false sein (unbekannter Account)
-            throw new Exception("Keine Salts erhalten"
-                    + (saltsResp != null && saltsResp.has("salts") ? " (Account unbekannt?)" : ""));
+            // Fallback: service.php user.get_salts (4 Versuche, __cf_bm-Echo noetig)
+            JSONObject saltsResp = null;
+            for (int attempt = 0; attempt < 4 && (salts == null || salts.length() < 3); attempt++) {
+                if (attempt > 0) {
+                    try { Thread.sleep(1500 + attempt * 1500); } catch (InterruptedException ie) {}
+                }
+                try {
+                    saltsResp = post("user.get_salts", p("username", user));
+                } catch (Exception e) {
+                    android.util.Log.w("Rumbland", "get_salts try" + attempt + " failed", e);
+                    saltsResp = null;
+                }
+                android.util.Log.i("Rumbland", "get_salts try" + attempt + " -> " + saltsResp);
+                salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
+            }
+        }
+        if (salts == null || salts.length() < 3) {
+            throw new Exception("Keine Salts erhalten");
         }
         String s0 = salts.optString(0), s1 = salts.optString(1), s2 = salts.optString(2);
         String hashes = RumbleHash.loginHashes(pass, s0, s1, s2);
@@ -295,9 +445,13 @@ public class RumbleApi {
 
     /** Holt einen Pairing-Code; liefert data-Objekt (regCode, retryInterval, retryDuration). */
     public JSONObject pairingCodeGet(String deviceId) throws Exception {
-        JSONObject r = post("roku.link.code_get", p("deviceID", deviceId));
+        // okhttp: HttpURLConnection wird hier soft-geblockt ("Can't generate code")
+        JSONObject r = okPost("roku.link.code_get", p("deviceID", deviceId));
         android.util.Log.i("Rumbland", "code_get(" + deviceId + ") -> " + r);
         if (r == null) throw new Exception("Kein Pairing-Code erhalten");
+        if (!"success".equalsIgnoreCase(r.optString("status", ""))) {
+            throw new Exception(r.optString("message", "Pairing-Code fehlgeschlagen"));
+        }
         return r;
     }
 
@@ -306,7 +460,7 @@ public class RumbleApi {
      * Bei "success" ist session/username bereits gesetzt und gespeichert.
      */
     public String pairingCodeVerify(String regCode) throws Exception {
-        JSONObject r = post("roku.link.code_verify", p("regCode", regCode));
+        JSONObject r = okPost("roku.link.code_verify", p("regCode", regCode));
         android.util.Log.i("Rumbland", "code_verify -> " + r + " | cookie: " + lastSetCookie);
         // status/message koennen auf root-Ebene oder unter "data" stehen
         JSONObject d = r == null ? null : r.optJSONObject("data");

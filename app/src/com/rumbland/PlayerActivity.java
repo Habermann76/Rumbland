@@ -2,6 +2,7 @@ package com.rumbland;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -13,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -55,6 +57,9 @@ public class PlayerActivity extends Activity implements Player.Listener {
     private long bufSince;
     private V.Stream curStream;
     private long lastKey = 0;
+    private V currentV;
+    private LinearLayout actionBar;
+    private Button btnKanal, btnFollow, btnFav, btnWatchLater, btnPlay, btnClose;
 
     private final Runnable stallCheck = new Runnable() {
         public void run() {
@@ -105,6 +110,12 @@ public class PlayerActivity extends Activity implements Player.Listener {
         loading.addView(pb);
         loading.addView(statusTxt);
         root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
+
+        actionBar = buildActionBar();
+        actionBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.gravity = Gravity.BOTTOM;
+        root.addView(actionBar, alp);
         setContentView(root);
 
         loadDetails();
@@ -117,6 +128,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 try {
                     JSONObject d = RumbleApi.get().videoDetails(fid);
                     V v = V.fromMedia(d);
+                    currentV = v;
                     final List<V.Stream> streams = v.streams;
                     if (streams.isEmpty()) throw new Exception("Keine Streams gefunden");
                     ui.post(new Runnable() { public void run() { chooseQuality(streams); }});
@@ -180,6 +192,140 @@ public class PlayerActivity extends Activity implements Player.Listener {
                     public void onClick(android.content.DialogInterface d, int w) { finish(); }
                 })
                 .show();
+    }
+
+    /** Action-Bar unten: Kanal / Folgen / Favorit / Watch Later / Zu. */
+    private LinearLayout buildActionBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER);
+        bar.setBackgroundColor(0xCC000000);
+        bar.setPadding(16, 10, 16, 10);
+        btnKanal = actBtn("Kanal");
+        btnFollow = actBtn("Folgen");
+        btnFav = actBtn("Favorit");
+        btnWatchLater = actBtn("Watch Later");
+        btnPlay = actBtn("Weiter");
+        btnClose = actBtn("Zu");
+        btnPlay.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            if (player != null) player.play();
+        }});
+        btnKanal.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openChannel(); }});
+        btnFollow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { toggleFollow(); }});
+        btnFav.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { toggleFav(); }});
+        btnWatchLater.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addWatchLater(); }});
+        btnClose.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); }});
+        bar.addView(btnPlay); bar.addView(btnKanal); bar.addView(btnFollow);
+        bar.addView(btnFav); bar.addView(btnWatchLater); bar.addView(btnClose);
+        return bar;
+    }
+
+    private Button actBtn(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(14);
+        b.setBackgroundColor(Brand.INPUT);
+        b.setTextColor(Brand.GREEN);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        lp.setMargins(6, 0, 6, 0);
+        b.setLayoutParams(lp);
+        // Fokussiert = grell (sonst sieht man nicht wo man ist)
+        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean has) {
+                b.setBackgroundColor(has ? Brand.GREEN : Brand.INPUT);
+                b.setTextColor(has ? Color.BLACK : Brand.GREEN);
+            }
+        });
+        return b;
+    }
+
+    /** Bar nur bei Pause zeigen; Fokus auf ersten Button. */
+    private void updateActionBar() {
+        boolean show = player != null && actionBar != null
+                && player.getPlaybackState() == Player.STATE_READY
+                && !player.isPlaying();
+        actionBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) actionBar.clearFocus();
+        refreshActionLabels();
+    }
+
+    private void refreshActionLabels() {
+        if (currentV == null) return;
+        btnFollow.setText(currentV.followed ? "Entfolgen" : "Folgen");
+        btnFollow.setEnabled(RumbleApi.get().loggedIn()
+                && !(currentV.channelSlug.isEmpty() && currentV.channelCollId.isEmpty()));
+        btnFav.setText(Store.get(this).isFav(currentV.fid) ? "★ Favorit" : "Favorit");
+        btnWatchLater.setEnabled(RumbleApi.get().loggedIn());
+        btnKanal.setEnabled(!currentV.channelCollId.isEmpty() || !currentV.channelSlug.isEmpty());
+    }
+
+    private void openChannel() {
+        if (currentV == null) return;
+        String cid = currentV.channelCollId;
+        if (cid.isEmpty()) {
+            Toast.makeText(this, "Kanal-ID unbekannt", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent i = new Intent(this, GridActivity.class);
+        i.putExtra("mode", "channel");
+        i.putExtra("id", cid);
+        i.putExtra("name", currentV.channelName);
+        startActivity(i);
+    }
+
+    private void toggleFollow() {
+        if (currentV == null || !RumbleApi.get().loggedIn()) {
+            Toast.makeText(this, "Login noetig", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String type = currentV.channelType.isEmpty() ? "channel" : currentV.channelType;
+        String slug = currentV.channelSlug.isEmpty() ? currentV.channelName : currentV.channelSlug;
+        if (slug.isEmpty()) { Toast.makeText(this, "Kanal-Slug unbekannt", Toast.LENGTH_SHORT).show(); return; }
+        final boolean add = !currentV.followed;
+        btnFollow.setEnabled(false);
+        io.execute(new Runnable() { public void run() {
+            try {
+                RumbleApi.get().subscribe(type, slug, add);
+                currentV.followed = add;
+                ui.post(new Runnable() { public void run() {
+                    btnFollow.setEnabled(true);
+                    btnFollow.setText(add ? "Entfolgen" : "Folgen");
+                    Toast.makeText(PlayerActivity.this, add ? "Gefolgt" : "Entfolgt", Toast.LENGTH_SHORT).show();
+                }});
+            } catch (Exception e) {
+                ui.post(new Runnable() { public void run() {
+                    btnFollow.setEnabled(true);
+                    Toast.makeText(PlayerActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }});
+            }
+        }});
+    }
+
+    private void toggleFav() {
+        if (currentV == null) return;
+        Store.get(this).toggleFav(currentV);
+        refreshActionLabels();
+        Toast.makeText(this, Store.get(this).isFav(currentV.fid) ? "Favorit" : "Favorit entfernt", Toast.LENGTH_SHORT).show();
+    }
+
+    private void addWatchLater() {
+        if (currentV == null || fid == 0) return;
+        if (!RumbleApi.get().loggedIn()) {
+            Toast.makeText(this, "Login noetig", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        io.execute(new Runnable() { public void run() {
+            try {
+                RumbleApi.get().playlistAdd(fid);
+                ui.post(new Runnable() { public void run() {
+                    Toast.makeText(PlayerActivity.this, "Zur Merkliste hinzugefuegt", Toast.LENGTH_SHORT).show();
+                }});
+            } catch (Exception e) {
+                ui.post(new Runnable() { public void run() {
+                    Toast.makeText(PlayerActivity.this, "Fehler: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }});
+            }
+        }});
     }
 
     /** HLS-Stream: Master-Playlist parsen, Aufloesungen anbieten. */
@@ -294,6 +440,11 @@ public class PlayerActivity extends Activity implements Player.Listener {
         player.addListener(this);
     }
 
+    private void seekBy(long deltaMs) {
+        if (player == null) return;
+        player.seekTo(Math.max(0, player.getCurrentPosition() + deltaMs));
+    }
+
     private boolean isHls(V.Stream s) {
         return s.type != null && s.type.contains("hls")
                 || s.url != null && (s.url.contains(".m3u8") || s.url.contains("type=m3u8"));
@@ -316,6 +467,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
         } else if (state == Player.STATE_ENDED) {
             finish();
         }
+        updateActionBar();
     }
 
     public void onPlayerError(androidx.media3.common.PlaybackException e) {
@@ -336,6 +488,38 @@ public class PlayerActivity extends Activity implements Player.Listener {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent ev) {
+        // Action-Bar sichtbar (Pause):
+        // - kein Button fokussiert: LINKS/RECHTS = spulen ±10s,
+        //   OK oder RUNTER = in die Button-Leiste springen
+        // - Button fokussiert: D-Pad navigiert; an den Raendern
+        //   (erster/letzter Button) LEFT/RIGHT = ebenfalls spulen
+        if (actionBar != null && actionBar.getVisibility() == View.VISIBLE) {
+            View f = actionBar.findFocus();
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && player != null) {
+                int kc = ev.getKeyCode();
+                if (f == null) {
+                    if (kc == KeyEvent.KEYCODE_DPAD_LEFT) { seekBy(-10000); return true; }
+                    if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) { seekBy(10000); return true; }
+                    if (kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER
+                            || kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        btnPlay.requestFocus();
+                        return true;
+                    }
+                } else {
+                    if (kc == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            || kc == KeyEvent.KEYCODE_MEDIA_PLAY
+                            || kc == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                        if (player.isPlaying()) player.pause(); else player.play();
+                        ui.post(new Runnable() { public void run() { updateActionBar(); }});
+                        return true;
+                    }
+                    // Rand-Sek: links vom ersten bzw. rechts vom letzten Button
+                    if (kc == KeyEvent.KEYCODE_DPAD_LEFT && f == btnPlay) { seekBy(-10000); return true; }
+                    if (kc == KeyEvent.KEYCODE_DPAD_RIGHT && f == btnClose) { seekBy(10000); return true; }
+                }
+            }
+            return super.dispatchKeyEvent(ev);
+        }
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             lastKey = System.currentTimeMillis();
             switch (ev.getKeyCode()) {
@@ -343,12 +527,14 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 case KeyEvent.KEYCODE_ENTER:
                     if (player != null) {
                         if (player.isPlaying()) player.pause(); else player.play();
+                        ui.post(new Runnable() { public void run() { updateActionBar(); }});
                         return true;
                     }
                     break;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     if (player != null) {
                         if (player.isPlaying()) player.pause(); else player.play();
+                        ui.post(new Runnable() { public void run() { updateActionBar(); }});
                         return true;
                     }
                     break;

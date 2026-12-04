@@ -97,7 +97,7 @@ public class LoginActivity extends Activity {
         pairPanel.setVisibility(View.GONE);
 
         TextView pairHint = new TextView(this);
-        pairHint.setText("Oeffne auf Handy oder PC:\nrumble.com/tv");
+        pairHint.setText("Oeffne auf Handy oder PC:\nrumble.com/pair");
         pairHint.setTextColor(Color.WHITE);
         pairHint.setTextSize(20);
         pairHint.setGravity(Gravity.CENTER);

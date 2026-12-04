@@ -84,6 +84,12 @@ public class MainActivity extends Activity {
         root.addView(grid, glp);
         setContentView(root);
         updateStatus();
+        // Spenden-Dialog nach ~2s (bleibt bis weggeklickt)
+        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() {
+            public void run() {
+                if (!isFinishing()) DonateDialog.show(MainActivity.this);
+            }
+        }, 2000);
     }
 
     @Override protected void onResume() {

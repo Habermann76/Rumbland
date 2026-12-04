@@ -46,12 +46,19 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   (Abspielen/Kanal/Folgen/Favorit/WatchLater).
 - `PlayerActivity` — `media.details` → Qualitaets-Dialog (mp4
  preferred, HLS fallback) → ExoPlayer. DPAD links/rechts = ±10s,
-  CENTER = Play/Pause, BACK = Schluss.
-- `LoginActivity` — zwei Wege: **TV-Pairing** ("Per Code
-  anmelden" → `roku.link.code_get`/`code_verify`, Code wird auf
-  rumble.com/tv eingegeben, Session via Set-Cookie u_s) und
-  Passwort-Login (`user.get_salts`+`RumbleHash`+`user.login`,
-  Endpoint aktuell tot — salts:false).
+  CENTER = Play/Pause, BACK = Schluss. **Pause → Action-Bar**
+  (Weiter/Kanal/Folgen/Favorit/WatchLater/Zu, grell-gruener Fokus);
+  ohne Button-Fokus = Seek, OK/RUNTER = in die Leiste, an den
+  Raendern LEFT/RIGHT = ebenfalls Seek.
+- `DonateDialog` — Ko-fi-Spenden-Dialog (ko-fi.com/Habermann76,
+  QR via api.qrserver.com): bei JEDEM Start nach ~2s, wegklickbar
+  (Spaeter/BACK). Port aus Cumiland.
+- `LoginActivity` — zwei Wege, BEIDE VERIFIZIERT am TV:
+  **Passwort-Login** (`login.php?gus=` Salts → `RumbleHash` →
+  `user.login` → `u_s`-Cookie) und **TV-Pairing**
+  (`roku.link.code_get`/`code_verify` via **okhttp** —
+  HttpURLConnection wird dort soft-geblockt; Code auf
+  **rumble.com/pair** eingeben, NICHT /tv!).
 - `SettingsActivity` — eine Zeile = eine Aktion (ADHS-tauglich),
   Status als Unterzeile. Proxy-Tunnel an/aus, Rotieren, Auto-Modus
   (off/proxy/vpn/opal), Auto-Land, OVPN-Profil-Waehler (Dialog,
@@ -106,6 +113,13 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `video_collection.pills` → data.collections[] (NUMERISCHE ids —
   site-collections sind per video_collection.videos NICHT abrufbar!
   → als Such-Shortcuts nutzen)
+- `video_collection.pills&with_videos=1` → collections[] mit
+  videos[] (~7 je Collection, fid+thumbnail+by, KEINE streams) —
+  EMPFOHLEN-Quelle (featured() selbst liefert nur Kanaele!)
+- `video_collection.meta&id=<collId>` → slug/type/name/followed —
+  für Folgen-Button auf Kanal-Seiten
+- `video_collection.following`, `/-api/user/following-feed` —
+  Following-Feeds (offizielle App nutzt sie)
 - `category.list` → data.items[] mit slug; `category.videos` liefert
   aktuell IMMER leer (Parameter-Problem, ungelöst)
 - `shorts.feed`, `search.autocomplete`
@@ -119,24 +133,35 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - Auth: **service.php verlangt App-UA** ("Rumble/2.12.1") —
   Browser-UA ⇒ 400 "invalid username or password" (Bot-Schutz,
   irreführende Meldung). RumbleApi.UA ist korrekt.
+- **TLS-/Header-Fingerprint-Blocking (WICHTIG):** Rumble blockt
+  Auth-Endpoints je nach Client-Stack selektiv:
+  - `user.get_salts` (service.php POST) → `{"salts":false}` auf
+    Android HttpURLConnection/Conscrypt — **IMMER** `login.php?gus=`
+    (GET, rohes Salts-Array) nutzen; get_salts nur Fallback.
+    `salts:false` heisst auch: leeres username-Param!
+  - `roku.link.code_get`/`code_verify` → „Can't generate code" auf
+    HttpURLConnection → **okhttp 3.12.13 + okio 1.17.2** (jars in
+    app/libs, in build.ps1 classpath+d8) via `RumbleApi.okPost()`.
+  - `user.login` (service.php POST) funktioniert auf BEIDEN Stacks.
+  - PC-Referenz: curl(Schannel)/Java(JSSE) bekommen Salts sofort,
+    python-requests(OpenSSL) durchgaengig 400 — nicht auf
+    Cookies schieben, es ist der Client-Fingerprint.
+  - `Accept-Encoding: gzip` + transparentes Dekomprimieren ist in
+    rawCall/fetchSaltsLoginPhp eingebaut (okhttp-Header-Paritaet).
 - Login (offizielle APK com.rumble.battles, jadx-decompiliert):
-  - **TV-Pairing (implementiert):** `roku.link.code_get` (form
+  - **TV-Pairing (VERIFIZIERT):** `roku.link.code_get` (form
     deviceID=<android_id>) → data.regCode, retryInterval=5s,
-    retryDuration=600s; Code-Eingabe auf **rumble.com/tv**;
-    Poll `roku.link.code_verify` (form regCode) → data.status
-    "incomplete"/"success"/"failure"; Session als **Set-Cookie
-    u_s** (rawCall.lastSetCookie, cookies sind listenwert).
-  - Password: `login.php?gus=<username>` (GET → Salts-Array) +
-    `login.php` POST — funktioniert, aber Body-Felder nicht
-    rekonstruiert (nutze Pairing).
-  - `user.get_salts`/`user.login` via service.php FUNKTIONIEREN
-    (Password-Login implementiert & verifiziert). **ACHTUNG:**
-    `response_type=session` als Param BRICHT get_salts (400) —
-    weglassen! Salts sind Einmal-Verwendung (nach Fehlversuch neu
-    holen). `user.2fa.first_step` optional, Fehler toleriert.
-    **__cf_bm Pflicht:** get_salts OHNE Cookie → 400, ERST der
-    zweite Call mit dem gesetzten __cf_bm-Cookie liefert Salts —
-    Cookie-Jar zwischen Retries BEHALTEN (nicht clearen!).
+    retryDuration=600s; Code-Eingabe auf **rumble.com/pair**
+    (NICHT /tv — 404!); Poll `roku.link.code_verify` (form regCode)
+    → data.status "incomplete"/"success"/"failure"; Session als
+    **Set-Cookie u_s**. code_get NUR via okPost (siehe oben).
+  - Password: `login.php?gus=<username>` (GET → Salts-Array,
+    IMMEBAR auch ohne Cookies) + `user.login` POST
+    (username + password_hashes=RumbleHash) → u_s Cookie.
+    `user.2fa.first_step` optional, Fehler toleriert.
+    Salts sind EINMALIG — nach Fehlversuch neue holen.
+    `login.php` POST (app_relogin etc.) Body-Felder nicht
+    rekonstruiert — nicht noetig.
   - Google-SSO: `auth/api/magic-login?token=` — Token-Herkunft
     (Google Sign-In → Rumble-Tausch) nicht rekonstruiert;
     Pairing deckt Google-Account-Nutzer ab.

@@ -1,0 +1,57 @@
+# Rumbland
+
+Ein kleiner, eigenständiger **Rumble-Client für Android TV** —
+gebaut, weil die offizielle App auf dem Fernseher nicht tragbar war.
+
+![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)
+[Unterstützen auf Ko-fi](https://ko-fi.com/Habermann76)
+
+## Warum es die App gibt
+
+Eigentlich habe ich Rumbland gebaut, um mit einer guten Freundin
+Wrestling zu schauen. Dabei habe ich auf Rumble so viel Interessantes
+entdeckt, dass ein richtiger Client her musste — mit Fokus-Navigation,
+Follow-Buttons und allem, was ein TV-Interface braucht.
+
+Die App ist in meiner Freizeit entstanden — „Vibe Coding" macht zwar
+Spaß, kostet aber auch etwas. Wenn Herbert und die kostenlosen
+API-Keys nicht mehr reichen, hilft ein kleiner Beitrag auf Ko-fi:
+für mehr Kaffee und L-Theanin.
+
+## Features
+
+- **Browsen:** Live, Empfohlen (echte Videos aus den
+  Kategorie-Pills), Kategorien, Suche mit Sofort-Ergebnissen,
+  Kanal-Seiten, Shorts
+- **Login (zwei Wege, beide verifiziert):**
+  - Benutzername + Passwort (Rumble-Hash-Login)
+  - **Pairing-Code** — Code auf [rumble.com/pair](https://rumble.com/pair)
+    eingeben, kein Tippen auf dem TV nötig (Google-Account am PC
+    funktioniert dort direkt)
+- **Folgen:** sichtbarer Folgen-Button auf Kanal-Seiten +
+  Kontextmenü (OK lange drücken), „Folge ich"-Übersicht
+- **Player:** ExoPlayer mit HLS-Qualitätswahl (Auto + 1080p/720p/…),
+  Puffer-Anzeige, GeoBlock-Auto-Tunnel, **Pause-Aktionsleiste**
+  (Kanal / Folgen / Favorit / Watch Later)
+- **Netzwerk:** Proxy-Tunnel, OpenVPN-Profile (OpenVPN-App),
+  GL.iNet-Opal-Router-Steuerung, Auto-Modus (off/Proxy/VPN/Opal)
+- **Spenden-Dialog** beim Start (wegklickbar)
+
+## Installation
+
+Debug-APK: `Rumbland.apk` im Repo-Root (Release-Assets zusätzlich).
+Auf dem TV: `adb install -r Rumbland.apk`, danach App neu starten.
+
+## Technik
+
+- Reines Java-Android (kein Gradle), manueller Toolchain-Build
+  (`build.ps1`: aapt2 → javac → d8 → zipalign → sign)
+- `RumbleApi` — service.php-Client mit Cookie-Jar (`__cf_bm`-Handling),
+  GeoBlock-Erkennung, okhttp-Pfad für auth-kritische Calls
+- Reverse-Engineering-Stand und API-Details in [`AGENTS.md`](AGENTS.md)
+
+## Ko-fi
+
+Die App ist kostenlos. Wenn sie dir gefällt:
+**[ko-fi.com/Habermann76](https://ko-fi.com/Habermann76)** —
+für Kaffee, L-Theanin und die nächste Iteration.
