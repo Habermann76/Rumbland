@@ -181,9 +181,21 @@ public class SettingsActivity extends Activity {
         oh.sub = OpalManager.getHost(this);
         items.add(oh);
 
+        Item oi = new Item();
+        oi.action = A_INFO; oi.arg = "opal";
+        oi.title = "Was ist Opal? (GL.iNet)";
+        oi.sub = "Funktioniert mit allen GL.iNet-Routern";
+        items.add(oi);
+
+        Item vi = new Item();
+        vi.action = A_INFO; vi.arg = "vpn";
+        vi.title = "VPN-Tipp: kostenlose TCP-VPNs";
+        vi.sub = "Welche Free-VPNs sich lohnen";
+        items.add(vi);
+
         Item info = new Item();
         info.action = A_INFO; info.enabled = false;
-        info.title = "Rumbland 0.1.0";
+        info.title = "Rumbland 0.1.1";
         info.sub = "Rumble-Client fuer Android TV";
         items.add(info);
 
@@ -215,7 +227,41 @@ public class SettingsActivity extends Activity {
             case A_OVPN_PICK: ovpnPick(); break;
             case A_OPAL_PASS: opalPassword(); break;
             case A_OPAL_HOST: opalHost(); break;
+            case A_INFO: showInfo(it.arg); break;
         }
+    }
+
+    private void showInfo(String topic) {
+        String title, msg;
+        if ("opal".equals(topic)) {
+            title = "Was ist Opal?";
+            msg = "Opal ist ein GL.iNet-Router mit VPN-Firmware "
+                    + "(GL.iNet Opal, aber auch Slate, Flint, Beryl, "
+                    + "Puli u.a. - die API ist identisch).\n\n"
+                    + "noetig: das Router-Admin-Passwort (root - steht "
+                    + "auf dem Aufkleber bzw. in der Router-Weboberflaeche) "
+                    + "und die Router-IP. Standard ist http://192.168.8.1; "
+                    + "hat dein Router eine andere IP, unter 'Opal: "
+                    + "Router-Adresse' eintragen. Ohne gesetzte Adresse "
+                    + "wird sie automatisch am DHCP-Gateway erkannt.\n\n"
+                    + "Der Tunnel laeuft dann netzwerkweit - PC, TV und "
+                    + "Handy gehen ueber denselben Exit.";
+        } else {
+            title = "Kostenlose TCP-VPNs";
+            msg = "Fuer Geo-Blocks ein VPN mit TCP-Protokoll waehlen "
+                    + "(UDP wird in vielen Netzen gedrosselt).\n\n"
+                    + "- ProtonVPN Free: groesstes Free-Netz, "
+                    + "OpenVPN-Profile mit TCP-Servern\n"
+                    + "- hide.me Free: 10 GB/Monat, TCP-Server verfuegbar\n"
+                    + "- Windscribe Free: 10 GB/Monat\n"
+                    + "- VPNGate: oeffentliche TCP-Server, keine "
+                    + "Registrierung - aber unsicher, nur Notfall\n\n"
+                    + "Tipp: in der OpenVPN-App oder als Opal-Exit "
+                    + "immer TCP-Profile waehlen (Namen mit 'tcp').";
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(title).setMessage(msg)
+                .setPositiveButton("OK", null).show();
     }
 
     private void toggleProxyTunnel() {
