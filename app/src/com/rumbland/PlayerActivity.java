@@ -51,7 +51,32 @@ public class PlayerActivity extends Activity implements Player.Listener {
     private ProgressBar pb;
     private boolean controllerVisible = true;
     private int geoRetries;
+    private int stallTried, errCount;
+    private long bufSince;
+    private V.Stream curStream;
     private long lastKey = 0;
+
+    private final Runnable stallCheck = new Runnable() {
+        public void run() {
+            if (player == null || curStream == null) return;
+            if (player.getPlaybackState() == Player.STATE_BUFFERING
+                    && System.currentTimeMillis() - bufSince > 12000
+                    && stallTried < 2) {
+                stallTried++;
+                bufSince = System.currentTimeMillis();
+                int st = GeoAuto.ensureTunnel(PlayerActivity.this);
+                if (st == GeoAuto.STARTED || st == GeoAuto.ALREADY) {
+                    statusTxt.setText("Tunnel wird aufgebaut - neuer Versuch...");
+                    ui.postDelayed(new Runnable() { public void run() {
+                        if (player != null) { player.release(); player = null; }
+                        startPlayback(curStream);
+                    }}, 4000);
+                } else {
+                    statusTxt.setText("Puffert - Proxy/VPN in den Einstellungen noetig?");
+                }
+            }
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -123,6 +148,8 @@ public class PlayerActivity extends Activity implements Player.Listener {
             else if (s.url != null && (s.url.endsWith(".m3u8") || s.url.contains(".m3u8?"))) hls.add(s);
             else mp4.add(s);
         }
+        // HLS: Varianten des Master-Playlists anbieten (Auto + feste Qualitaet)
+        if (mp4.isEmpty() && !hls.isEmpty()) { chooseHls(hls); return; }
         final List<V.Stream> usable = mp4.isEmpty() ? hls : mp4;
         if (usable.isEmpty()) { statusTxt.setText("Keine abspielbaren Streams"); return; }
 
@@ -155,13 +182,101 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 .show();
     }
 
+    /** HLS-Stream: Master-Playlist parsen, Aufloesungen anbieten. */
+    private void chooseHls(final List<V.Stream> hls) {
+        final V.Stream master = hls.get(0);
+        io.execute(new Runnable() {
+            public void run() {
+                final List<String[]> vars = fetchHlsVariants(master.url);
+                ui.post(new Runnable() { public void run() {
+                    if (vars == null || vars.isEmpty()) { startPlayback(master); return; }
+                    final List<V.Stream> picks = new ArrayList<>();
+                    picks.add(master); // Auto = ABR
+                    String[] labels = new String[vars.size() + 1];
+                    labels[0] = "Auto (adaptive - empfohlen)";
+                    for (int i = 0; i < vars.size(); i++) {
+                        String[] v = vars.get(i);
+                        V.Stream s = new V.Stream();
+                        s.url = v[1]; s.type = "hls"; s.quality = v[0];
+                        picks.add(s);
+                        labels[i + 1] = v[0];
+                    }
+                    new AlertDialog.Builder(PlayerActivity.this)
+                            .setTitle(title + "  (HLS)")
+                            .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    startPlayback(picks.get(which));
+                                }
+                            })
+                            .setNegativeButton("Abbrechen", new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) { finish(); }
+                            })
+                            .show();
+                }});
+            }
+        });
+    }
+
+    /** Liefert ["1080p", url, ...] aus #EXT-X-STREAM-INF Bloecken. */
+    private List<String[]> fetchHlsVariants(String masterUrl) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(masterUrl).openConnection();
+            c.setConnectTimeout(8000); c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "Rumble/2.12.1 (Android)");
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+            List<String[]> out = new ArrayList<>();
+            String line, pendingRes = null;
+            while ((line = br.readLine()) != null) {
+                line = line.trim();
+                if (line.startsWith("#EXT-X-STREAM-INF")) {
+                    int r = line.indexOf("RESOLUTION=");
+                    if (r >= 0) {
+                        int x = line.indexOf('x', r);
+                        int comma = line.indexOf(',', r);
+                        int end = comma > 0 ? comma : line.length();
+                        if (x > 0 && x < end)
+                            pendingRes = line.substring(x + 1, end).trim() + "p";
+                    }
+                } else if (!line.startsWith("#") && !line.isEmpty() && pendingRes != null) {
+                    String u = line;
+                    if (u.startsWith("/")) {
+                        java.net.URL b = new java.net.URL(masterUrl);
+                        u = b.getProtocol() + "://" + b.getHost() + u;
+                    } else if (!u.startsWith("http")) {
+                        u = masterUrl.substring(0, masterUrl.lastIndexOf('/') + 1) + u;
+                    }
+                    out.add(new String[]{pendingRes, u});
+                    pendingRes = null;
+                }
+            }
+            br.close();
+            // absteigend nach Aufloesung
+            java.util.Collections.sort(out, new java.util.Comparator<String[]>() {
+                public int compare(String[] a, String[] b) {
+                    return Integer.parseInt(b[0].replace("p","")) - Integer.parseInt(a[0].replace("p",""));
+                }
+            });
+            return out;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     private void startPlayback(V.Stream s) {
-        loading.setVisibility(View.GONE);
-        statusTxt.setText(title);
+        curStream = s;
+        bufSince = System.currentTimeMillis();
+        statusTxt.setText("Puffert: " + title);
+        loading.setVisibility(View.VISIBLE);
 
         DefaultHttpDataSource.Factory dsf = new DefaultHttpDataSource.Factory()
                 .setUserAgent("Rumble/2.12.1 (Android)")
-                .setAllowCrossProtocolRedirects(true);
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(8000)
+                .setReadTimeoutMs(15000);
         DefaultMediaSourceFactory msf = new DefaultMediaSourceFactory(dsf);
 
         MediaItem item = new MediaItem.Builder()
@@ -188,7 +303,16 @@ public class PlayerActivity extends Activity implements Player.Listener {
 
     public void onPlaybackStateChanged(int state) {
         if (state == Player.STATE_READY) {
+            loading.setVisibility(View.GONE);
             statusTxt.setText(title);
+            bufSince = 0; stallTried = 0; errCount = 0;
+        } else if (state == Player.STATE_BUFFERING) {
+            loading.setVisibility(View.VISIBLE);
+            statusTxt.setText("Puffert: " + title);
+            if (bufSince == 0) {
+                bufSince = System.currentTimeMillis();
+                ui.postDelayed(stallCheck, 12000);
+            }
         } else if (state == Player.STATE_ENDED) {
             finish();
         }
@@ -197,6 +321,16 @@ public class PlayerActivity extends Activity implements Player.Listener {
     public void onPlayerError(androidx.media3.common.PlaybackException e) {
         statusTxt.setText("Wiedergabefehler: " + e.getErrorCodeName());
         loading.setVisibility(View.VISIBLE);
+        errCount++;
+        // nach 2 Fehlern: Tunnel aufbauen und Details neu laden
+        if (errCount >= 2 && stallTried < 2) {
+            stallTried++;
+            int st = GeoAuto.ensureTunnel(PlayerActivity.this);
+            if (st == GeoAuto.STARTED || st == GeoAuto.ALREADY) {
+                ui.postDelayed(new Runnable() { public void run() { loadDetails(); }}, 4000);
+                return;
+            }
+        }
         // Retry einmal mit Details neu laden
         ui.postDelayed(new Runnable() { public void run() { loadDetails(); } }, 1500);
     }

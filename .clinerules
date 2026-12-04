@@ -1,0 +1,42 @@
+# Rumbland — Regeln für Claude/Cline
+
+**Pflicht vor jeder Arbeit: `AGENTS.md` lesen** — dort stehen Build,
+Deploy, TV-Fallen, Rumble-API und Architektur vollständig.
+
+Kurzfassung:
+- Build: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1`
+- Deploy: `adb -s 192.168.8.120:5555 install -r Rumbland.apk` —
+  **bei „Failed to prepare session dir" (EACCES auf /mnt/expand):
+  erst `adb push Rumbland.apk /data/local/tmp/` dann
+  `pm install -r -f /data/local/tmp/Rumbland.apk`** (`-f` = interner
+  Speicher, umgeht den zeitweise defekten Expand-Pfad).
+- Danach `am force-stop com.rumbland` + Neustart (sonst alte Version).
+- TV ist 32-Bit ARM, ADB bei Schlaf unterbrochen, `input text` nutzt
+  %-Escapes literal — siehe AGENTS.md „Bekannte Fallen".
+- Java-Code, UI-Strings/Kommentare auf Deutsch, kompakt.
+- Nach Änderungen: Build → Install → per uiautomator/logcat verifizieren.
+
+## Pflichtlektüre-Bereiche in AGENTS.md (je nach Aufgabe)
+
+- **„Rumble-API"**: service.php-Methoden, Parameter und Response-Shapes.
+  `category.videos` liefert leer, `playlist.get` ungetestet — nicht als
+  „kaputt" melden, wenn dort als offen gelistet.
+- **Login/Auth**: `user.get_salts` braucht `response_type=session`,
+  Login ist 2-stufig (`user.2fa.first_step` → `user.login`),
+  Hash-Algorithmus = MD5Ex-Port in `RumbleHash.java` (verifiziert
+  gegen cocorum/utils.py). 2FA wird aktuell abgelehnt.
+- **GeoBlock/Tunnel**: `GeoBlockedException` (403/451/CF) →
+  `GeoAuto.ensureTunnel`; Proxy-VPN und Opal sind sich ausschliessend
+  (Doppel-VPN = Buffern). Auto-Modi: off/proxy/vpn/opal.
+- **Einstellungen-UI**: eine Zeile = eine Aktion, Status als
+  Unterzeile, gruenen Punkt (`Item.dot` + `Brand.GREEN`) fuer
+  aktive Verbindungen (OVPN-Profil, Opal-Tunnel) — beide Picker
+  sind Dialoge nach Opal-Vorbild.
+- **OpenVPN-API**: `ConfirmDialog` nur via `startActivityForResult`
+  (REQ_API=99), sonst finished der Dialog sofort — nie
+  `startActivity` verwenden. AIDL unter `app\src\de\blinkt\openvpn\api\`
+  nicht von Hand editieren.
+- **Opal/Router**: `OpalManager` (GL.iNet JSON-RPC, sha256-crypt-Login,
+  SID-TTL 30s). `ensureDirect()`/`restoreTunnel()` vor/nach RPC —
+  sonst laufen Router-Calls durch den eigenen Proxy-Tunnel.
+  Passwoerter (`opal_pass`) niemals in Dateien/Commits.

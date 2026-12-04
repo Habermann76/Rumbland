@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
 
     private final List<Item> items = new ArrayList<>();
     private GridView grid;
+    private int selPos = -1;
     private TextView statusTxt;
 
     @Override protected void onCreate(Bundle b) {
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo = new TextView(this);
         logo.setText("RUMBLAND");
-        logo.setTextColor(Color.rgb(255, 140, 0));
+        logo.setTextColor(Brand.GREEN);
         logo.setTextSize(34);
         logo.getPaint().setFakeBoldText(true);
         header.addView(logo);
@@ -70,6 +71,13 @@ public class MainActivity extends Activity {
             public void onItemClick(android.widget.AdapterView<?> p, View v, int pos, long id) {
                 open(items.get(pos));
             }
+        });
+        grid.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                selPos = pos;
+                if (grid.getAdapter() != null) ((BaseAdapter) grid.getAdapter()).notifyDataSetChanged();
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
         });
 
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -182,18 +190,14 @@ public class MainActivity extends Activity {
                 sb.setTextColor(Color.GRAY);
                 sb.setGravity(Gravity.CENTER);
                 cell.addView(sb, new LinearLayout.LayoutParams(-1, -2));
-                cell.setBackgroundColor(Color.rgb(30, 30, 38));
-                cell.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                    public void onFocusChange(View v, boolean f) {
-                        cell.setBackgroundColor(f ? Color.rgb(45, 45, 55) : Color.rgb(30, 30, 38));
-                        TextView t = cell.findViewById(2);
-                        t.setTextColor(f ? Color.rgb(255, 160, 40) : Color.WHITE);
-                    }
-                });
+                cell.setBackgroundColor(Brand.CELL);
             }
             ((TextView) cell.findViewById(1)).setText(icon(it.mode));
-            ((TextView) cell.findViewById(2)).setText(it.label);
+            TextView lb = (TextView) cell.findViewById(2);
+            lb.setText(it.label);
+            lb.setTextColor(pos == selPos ? Brand.GREEN : Color.WHITE);
             ((TextView) cell.findViewById(3)).setText(it.sub);
+            cell.setBackground(Brand.cellBg(pos == selPos));
             return cell;
         }
     }

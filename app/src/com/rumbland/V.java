@@ -70,7 +70,7 @@ public class V {
         v.fid = it.optLong("id", it.optLong("fid", 0));
         v.permalink = it.optString("permalink_id", "");
         v.title = it.optString("title", "");
-        v.thumb = it.optString("thumbnail", "");
+        v.thumb = it.optString("thumbnail", it.optString("thumb", ""));
         v.duration = it.optInt("duration", 0);
         v.views = it.optLong("views", 0);
         v.isShort = it.optBoolean("is_short", false);
@@ -92,7 +92,7 @@ public class V {
     }
 
     private static String pickThumb(JSONObject it) {
-        String t = it.optString("thumbnail", "");
+        String t = it.optString("thumbnail", it.optString("thumb", ""));
         if (!t.isEmpty()) return t;
         JSONObject th = it.optJSONObject("thumbnails");
         if (th != null) {
@@ -132,6 +132,10 @@ public class V {
         v.followed = by.optBoolean("followed", v.followed);
         String sid = by.optString("synthetic_id", "");
         if (!sid.isEmpty()) v.channelCollId = "_" + sid;
+        if (v.channelCollId.isEmpty()) {
+            String bid = by.optString("id", "");
+            if (bid.startsWith("_")) v.channelCollId = bid;
+        }
         String type = by.optString("type", "");
         if (v.channelRelUrl.contains("/c/")) v.channelType = "channel";
         else if (v.channelRelUrl.contains("/user/")) v.channelType = "user";

@@ -49,6 +49,7 @@ public class GridActivity extends Activity {
     private GridView grid;
     private TextView titleTxt, statusTxt;
     private int geoRetries;
+    private int selPos = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private long lastOkDown = 0;
@@ -71,7 +72,7 @@ public class GridActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         titleTxt = new TextView(this);
-        titleTxt.setTextColor(Color.rgb(255, 160, 40));
+        titleTxt.setTextColor(Brand.GREEN);
         titleTxt.setTextSize(24);
         titleTxt.getPaint().setFakeBoldText(true);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -98,7 +99,7 @@ public class GridActivity extends Activity {
                     Intent si = new Intent(GridActivity.this, SearchActivity.class);
                     si.putExtra("q", c.channelName);
                     startActivity(si);
-                } else if (mode.equals("following") || mode.equals("featured")) {
+                } else if (mode.equals("following")) {
                     V c = collections.get(pos);
                     openCollection(c);
                 } else {
@@ -106,6 +107,13 @@ public class GridActivity extends Activity {
                     play(v2);
                 }
             }
+        });
+        grid.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long i2) {
+                selPos = pos;
+                if (grid.getAdapter() != null) ((BaseAdapter) grid.getAdapter()).notifyDataSetChanged();
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
         });
         grid.setOnScrollListener(new AbsListView.OnScrollListener() {
             public void onScrollStateChanged(AbsListView v, int s) {}
@@ -186,7 +194,9 @@ public class GridActivity extends Activity {
                             arr = api.liveVideos((pg - 1) * PAGE, PAGE).optJSONArray("items");
                             break;
                         case "featured": {
-                            // liefert Kanal-Collections -> als Kacheln
+                            // items[].featured_video = echtes Top-Video
+                            // (mit Streams + by) -> als Video-Kacheln.
+                            // items ohne featured_video = reine Kanaele -> ueberspringen.
                             JSONObject d = api.featured();
                             JSONArray items = d == null ? null : d.optJSONArray("items");
                             final JSONArray fi = items;
@@ -195,22 +205,24 @@ public class GridActivity extends Activity {
                                     for (int i = 0; i < fi.length(); i++) {
                                         JSONObject o = fi.optJSONObject(i);
                                         if (o == null) continue;
-                                        V c = new V();
-                                        c.title = o.optString("title", o.optString("name", ""));
-                                        c.thumb = o.optString("thumb", o.optString("thumbnail", ""));
-                                        c.channelName = o.optString("name", c.title);
-                                        c.channelCollId = o.optString("id", "");
-                                        c.channelType = o.optString("type", "channel");
-                                        c.channelSlug = o.optString("slug", "");
-                                        c.followed = o.optBoolean("followed", false);
-                                        long vids = o.optLong("videos", -1);
-                                        if (vids > 0) c.duration = 0; // Meta-Platzhalter
-                                        collections.add(c);
+                                        JSONObject fv = o.optJSONObject("featured_video");
+                                        if (fv == null) continue;
+                                        V v = V.fromMedia(fv);
+                                        v.channelName = o.optString("name", v.channelName);
+                                        if (v.channelCollId.isEmpty())
+                                            v.channelCollId = o.optString("id", "");
+                                        if (v.channelType.isEmpty())
+                                            v.channelType = o.optString("type", "channel");
+                                        if (v.channelSlug.isEmpty())
+                                            v.channelSlug = o.optString("slug", "");
+                                        boolean dup = false;
+                                        for (V x : videos) if (x.fid != 0 && x.fid == v.fid) { dup = true; break; }
+                                        if (!dup) videos.add(v);
                                     }
                                 }
                                 hasMore = false;
                                 grid.setAdapter(new GridAdapter());
-                                statusTxt.setText(collections.size() + " Kanaele");
+                                statusTxt.setText(videos.size() + " Empfohlene Videos");
                                 loading = false;
                             }});
                             return;
@@ -355,6 +367,11 @@ public class GridActivity extends Activity {
             for (V x : videos) if (x.fid != 0 && x.fid == v.fid) { dup = true; break; }
             if (!dup) { videos.add(v); added++; }
         }
+        // sichtbare Videos im Hintergrund vorladen (Details-Cache)
+        for (int i = 0; i < videos.size() && i < 12; i++) {
+            V w = videos.get(i);
+            if (!w.isLive) RumbleApi.warmDetails(w.fid);
+        }
         hasMore = arr.length() >= PAGE;
         if (!hasMore && added == 0 && pg == 1) {
             statusTxt.setText("Keine Ergebnisse");
@@ -395,7 +412,7 @@ public class GridActivity extends Activity {
             startActivity(si);
             return;
         }
-        if (mode.equals("following") || mode.equals("featured")) {
+        if (mode.equals("following")) {
             V c = collections.get(pos);
             openCollection(c);
             return;
@@ -521,7 +538,7 @@ public class GridActivity extends Activity {
     // ---------- Adapter ----------
 
     private class GridAdapter extends BaseAdapter {
-        private boolean pillMode() { return mode.equals("pills") || mode.equals("following") || mode.equals("featured"); }
+        private boolean pillMode() { return mode.equals("pills") || mode.equals("following"); }
 
         public int getCount() {
             return pillMode() ? collections.size() : videos.size();
@@ -580,17 +597,7 @@ public class GridActivity extends Activity {
                 meta.setPadding(0, dp(2), 0, 0);
                 cell.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
-                cell.setBackgroundColor(Color.rgb(30, 30, 38));
-                cell.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                    public void onFocusChange(View vv, boolean f) {
-                        vv.setBackgroundColor(f ? Color.rgb(50, 42, 30) : Color.rgb(30, 30, 38));
-                        GradientDrawable gd = new GradientDrawable();
-                        gd.setCornerRadius(dp(6));
-                        gd.setColor(f ? Color.rgb(50, 42, 30) : Color.rgb(30, 30, 38));
-                        if (f) { gd.setStroke(dp(2), Color.rgb(255, 150, 40)); }
-                        vv.setBackground(gd);
-                    }
-                });
+                cell.setBackgroundColor(Brand.CELL);
             }
             ImageView iv = (ImageView) ((FrameLayout) ((LinearLayout) cell).getChildAt(0)).getChildAt(0);
             TextView dur = (TextView) ((FrameLayout) ((LinearLayout) cell).getChildAt(0)).getChildAt(1);
@@ -612,6 +619,7 @@ public class GridActivity extends Activity {
             }
             if (v.followed) { if (mb.length() > 0) mb.append("  "); mb.append("✓"); }
             meta.setText(mb.toString());
+            cell.setBackground(Brand.cellBg(pos == selPos));
             return cell;
         }
     }

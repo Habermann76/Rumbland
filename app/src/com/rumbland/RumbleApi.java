@@ -138,7 +138,28 @@ public class RumbleApi {
         return d == null ? new JSONArray() : d.optJSONArray("items");
     }
 
+    // Details-Cache: mit warmDetails() vorgewaermte Videos starten sofort.
+    private static final java.util.concurrent.ConcurrentHashMap<Long, JSONObject> DETAILS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ExecutorService WARM =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    /** Holt media.details im Hintergrund (für sichtbare Kacheln). */
+    public static void warmDetails(final long fid) {
+        if (fid <= 0 || DETAILS.containsKey(fid)) return;
+        WARM.execute(new Runnable() {
+            public void run() {
+                try {
+                    JSONObject d = get().videoDetails(fid);
+                    if (d != null) DETAILS.put(fid, d);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
     public JSONObject videoDetails(long fid) throws Exception {
+        JSONObject hit = DETAILS.remove(fid);
+        if (hit != null) return hit;
         JSONObject d = call("media.details", p("id", fid));
         // Neuere/videos nur als HLS: Default-API liefert data:null -> api=7
         JSONArray vids = d == null ? null : d.optJSONArray("videos");
@@ -184,13 +205,27 @@ public class RumbleApi {
 
     // ---------- Auth ----------
 
-    /** Login: get_salts -> password_hashes -> user.login. Gibt Session zurueck. */
+    /** Login: get_salts -> password_hashes -> 2fa.first_step -> user.login.
+     *  Gibt Session zurueck. */
     public boolean login(String user, String pass) throws Exception {
-        JSONObject saltsResp = post("user.get_salts", p("username", user));
+        // response_type=session ist Pflicht (sonst salts:false/400)
+        JSONObject saltsResp = post("user.get_salts",
+                p("username", user, "response_type", "session"));
         JSONArray salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
-        if (salts == null || salts.length() < 3) throw new Exception("Keine Salts erhalten");
+        if (salts == null || salts.length() < 3) {
+            // salts kann boolean false sein (unbekannter Account)
+            throw new Exception("Keine Salts erhalten"
+                    + (saltsResp != null && saltsResp.has("salts") ? " (Account unbekannt?)" : ""));
+        }
         String s0 = salts.optString(0), s1 = salts.optString(1), s2 = salts.optString(2);
         String hashes = RumbleHash.loginHashes(pass, s0, s1, s2);
+        // 2FA-Vorabcheck (cocorum-Flow): totp_id vorhanden => 2FA noetig
+        JSONObject fa = post("user.2fa.first_step",
+                p("legacy_password", "1", "login", user, "password", hashes,
+                        "redirect_uri", "https://rumble.com"));
+        if (fa != null && !fa.isNull("totp_id") && !fa.optString("totp_id", "").isEmpty()) {
+            throw new Exception("2FA erforderlich - noch nicht unterstuetzt");
+        }
         JSONObject r = post("user.login", p("username", user, "password_hashes", hashes));
         if (r == null) throw new Exception("Login fehlgeschlagen");
         String sess = r.optString("session", "");

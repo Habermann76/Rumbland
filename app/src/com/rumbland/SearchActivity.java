@@ -45,6 +45,7 @@ public class SearchActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String lastQuery = "";
     private int geoRetries;
+    private int selPos = -1;
     private Runnable debounce;
 
     @Override protected void onCreate(Bundle b) {
@@ -78,7 +79,7 @@ public class SearchActivity extends Activity {
         go.setTextColor(Color.BLACK);
         go.setTextSize(16);
         go.setGravity(Gravity.CENTER);
-        go.setBackgroundColor(Color.rgb(255, 150, 40));
+        go.setBackgroundColor(Brand.GREEN);
         go.setPadding(32, 14, 32, 14);
         go.setFocusable(true);
         go.setOnClickListener(new View.OnClickListener() {
@@ -157,6 +158,13 @@ public class SearchActivity extends Activity {
                 startActivity(i);
             }
         });
+        grid.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                selPos = pos;
+                if (grid.getAdapter() != null) ((BaseAdapter) grid.getAdapter()).notifyDataSetChanged();
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+        });
     }
 
     private void hideKeyboard() {
@@ -205,6 +213,10 @@ public class SearchActivity extends Activity {
                             }
                         }
                         refresh();
+                        for (int i = 0; i < videos.size() && i < 12; i++) {
+                            V w = videos.get(i);
+                            if (!w.isLive) RumbleApi.warmDetails(w.fid);
+                        }
                         statusTxt.setText(videos.size() + " Videos, " + channels.size() + " Kanaele fuer \"" + lastQuery + "\"");
                     }});
                 } catch (Exception e) {
@@ -247,13 +259,7 @@ public class SearchActivity extends Activity {
             cell.addView(lb);
             ImageLoader.load(iv, c.thumb);
             cell.setPadding(8, 4, 8, 4);
-            cell.setFocusable(true);
-            cell.setBackgroundColor(Color.rgb(35, 35, 45));
-            cell.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                public void onFocusChange(View v, boolean f) {
-                    v.setBackgroundColor(f ? Color.rgb(60, 50, 35) : Color.rgb(35, 35, 45));
-                }
-            });
+            Brand.focusable(cell);
             cell.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { openChannel(c); }
             });
@@ -328,12 +334,7 @@ public class SearchActivity extends Activity {
                 meta.setTextColor(Color.GRAY);
                 meta.setPadding(0, dp(2), 0, 0);
                 cell.addView(meta, new LinearLayout.LayoutParams(-1, -2));
-                cell.setBackgroundColor(Color.rgb(30, 30, 38));
-                cell.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                    public void onFocusChange(View vv, boolean f) {
-                        vv.setBackgroundColor(f ? Color.rgb(50, 42, 30) : Color.rgb(30, 30, 38));
-                    }
-                });
+                cell.setBackgroundColor(Brand.CELL);
             }
             ImageView iv = (ImageView) ((FrameLayout) ((LinearLayout) cell).getChildAt(0)).getChildAt(0);
             TextView dur = (TextView) ((FrameLayout) ((LinearLayout) cell).getChildAt(0)).getChildAt(1);
@@ -352,6 +353,7 @@ public class SearchActivity extends Activity {
                 mb.append(V.fmtViews(v.views)).append(" Views");
             }
             meta.setText(mb.toString());
+            cell.setBackground(Brand.cellBg(pos == selPos));
             return cell;
         }
     }

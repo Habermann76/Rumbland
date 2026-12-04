@@ -23,6 +23,16 @@ public class GeoAuto {
         if (ProxyVpnService.tunnelActive) return ALREADY;
         String mode = AutoGeo.getMode(act);
         if (AutoGeo.MODE_OFF.equals(mode)) return OFF;
+        // Opal-Modus: Router-VPN deckt das ganze Netz ab - eigener
+        // Tunnel muss aus sein, sonst laeuft Traffic am Router vorbei.
+        if (AutoGeo.MODE_OPAL.equals(mode)) {
+            if (ProxyVpnService.tunnelActive) {
+                Intent stop = new Intent(act, ProxyVpnService.class);
+                stop.setAction(ProxyVpnService.ACTION_STOP);
+                act.startService(stop);
+            }
+            return ALREADY;
+        }
         // proxy UND vpnmodus nutzen den App-Tunnel (OVPN-Profile sind manuell)
         Intent prepare = VpnService.prepare(act);
         if (prepare != null) {

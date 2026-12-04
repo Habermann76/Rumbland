@@ -30,6 +30,7 @@ import de.blinkt.openvpn.api.IOpenVPNStatusCallback;
 public class OvpnManager {
 
     public static final String PKG = "de.blinkt.openvpn";
+    public static final int REQ_API = 99;   // startActivityForResult-Code fuer ConfirmDialog
 
     public interface Listener {
         void onState(String state, String message);
@@ -46,12 +47,14 @@ public class OvpnManager {
     private boolean permitted;      // prepare() lieferte keinen Intent mehr
     private String lastState = "UNKNOWN";
     private String lastMessage = "";
+    private String connectedUuid = "";
     private final List<APIVpnProfile> profiles = new ArrayList<>();
 
     private final IOpenVPNStatusCallback cb = new IOpenVPNStatusCallback.Stub() {
         @Override public void newStatus(String uuid, String state, String message, String level) {
             lastState = state;
             lastMessage = message == null ? "" : message;
+            if (uuid != null) connectedUuid = uuid;
             ui.post(() -> listener.onState(state, message));
         }
     };
@@ -98,6 +101,10 @@ public class OvpnManager {
     public boolean isBound() { return bound && service != null; }
     public boolean isPermitted() { return permitted; }
     public String getState() { return lastState; }
+    public String getConnectedUuid() { return connectedUuid; }
+    public boolean isProfileConnected(String uuid) {
+        return isConnected() && uuid != null && uuid.equals(connectedUuid);
+    }
     public String getMessage() { return lastMessage; }
     public List<APIVpnProfile> getProfiles() { return profiles; }
     public boolean isConnected() {
@@ -158,11 +165,23 @@ public class OvpnManager {
                         + "Gleich oeffnet sich die OpenVPN-App mit einem Bestaetigungsdialog "
                         + "- bitte dort mit OK bestaetigen.")
                 .setPositiveButton("Weiter", (d, w) -> {
-                    try { activity.startActivity(confirmIntent); }
+                    try { activity.startActivityForResult(confirmIntent, REQ_API); }
                     catch (Exception e) { listener.onError("OpenVPN-Freigabe fehlgeschlagen: " + e.getMessage()); }
                 })
                 .setNegativeButton("Spaeter", null)
                 .show();
+    }
+
+    /** Manueller Ausloeser fuer den API-Freigabe-Dialog (Button in Settings). */
+    public void requestApiAccess() {
+        if (service == null) { listener.onError("nicht verbunden"); return; }
+        try {
+            Intent i = service.prepare(activity.getPackageName());
+            if (i != null) showApiPermissionDialog(i);
+            else { permitted = true; loadProfiles(); }
+        } catch (Exception e) {
+            listener.onError("OpenVPN-API: " + e.getMessage());
+        }
     }
 
     /** Intent fuer die Android-VPN-Freigabe (VpnService.prepare),

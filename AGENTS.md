@@ -12,8 +12,14 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   Classpath: `android.jar;app\libs\aar-x\classes;app\libs\media3-all.jar`.
   d8 MUSS ueber `java -cp d8.jar com.android.tools.r8.D8 @d8.args`
   laufen (cmd-Limit 8191 Zeichen sonst "Zeile zu lang").
-- **Install:** `adb -s 192.168.8.120:5555 install -r Rumbland.apk`
-  danach `am force-stop com.rumbland` + Neustart (sonst alte Version).
+- **Install:** `adb -s 192.168.8.120:5555 install -r Rumbland.apk`.
+  **FALL: „Failed to prepare session dir" / EACCES auf
+  /mnt/expand (defekter/korrupten Expand-Pfad, persistent, kein
+  Root):** erst `adb push Rumbland.apk /data/local/tmp/` (mit
+  MSYS_NO_PATHCONV=1, sonst wird der Pfad von Git-Bash verkrueppelt),
+  dann `adb shell pm install -r -f /data/local/tmp/Rumbland.apk`
+  (`-f` = interner Flash, umgeht /mnt/expand komplett).
+  Danach `am force-stop com.rumbland` + Neustart (sonst alte Version).
 - **Start:** `adb shell am start -n com.rumbland/.MainActivity`
 - **UI-Inspection:** `uiautomator dump` + `input keyevent` (20=DOWN,
   21=UP, 22=LEFT, 19=RIGHT? — Achtung: 19=UP,20=DOWN,21=LEFT,22=RIGHT,
@@ -37,10 +43,18 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `PlayerActivity` — `media.details` → Qualitaets-Dialog (mp4
  preferred, HLS fallback) → ExoPlayer. DPAD links/rechts = ±10s,
   CENTER = Play/Pause, BACK = Schluss.
-- `LoginActivity` — `user.get_salts` → `RumbleHash.loginHashes`
-  (MD5Ex-Port, verifiziert) → `user.login` → Session-Cookie `u_s`.
-- `SettingsActivity` — Proxy-Tunnel an/aus, Rotieren, Auto-Modus
-  (off/proxy/vpn), Auto-Land, OVPN-Profile (OpenVPN-App AIDL).
+- `LoginActivity` — `user.get_salts` (MIT `response_type=session`,
+  sonst salts:false/400!) → `RumbleHash.loginHashes` (MD5Ex-Port,
+  verifiziert gegen thelabcat/cocorum utils.py) →
+  `user.2fa.first_step` (totp_id => 2FA, wird abgelehnt) →
+  `user.login` → Session-Cookie `u_s`.
+- `SettingsActivity` — eine Zeile = eine Aktion (ADHS-tauglich),
+  Status als Unterzeile. Proxy-Tunnel an/aus, Rotieren, Auto-Modus
+  (off/proxy/vpn/opal), Auto-Land, OVPN-Profil-Waehler (Dialog,
+  Opal-Vorbild), Opal-Status/-Passwort/-Adresse/-Tunnel-Waehler.
+  **Gruener Punkt (`Item.dot` → `Brand.GREEN`-Titel) markiert die
+  aktive Verbindung** — OVPN via `ovpn.isProfileConnected(uuid)`,
+  Opal via `opalUp`/`opalActive` Cache (kein Router-Polling).
 - `RumbleApi` — service.php-Client. `call()`=GET, `post()`=Form-Body.
   **GeoBlock-Erkennung:** HTTP 403/451/CF-Challenge →
   `GeoBlockedException` + `lastBlock`; `api=7`-Fallback in
@@ -55,6 +69,14 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   video_collection-Items ohne streams/by).
 - `ImageLoader` — LruCache 24MB + 4-Thread-Pool.
 - `TvCursor` — Downloader-Mauszeiger (MENU-Taste).
+- `OpalManager` — GL.iNet Opal JSON-RPC (sha256-crypt-Login, sid,
+  SID_TTL 30s). `ensureDirect()` stoppt den eigenen Proxy-Tunnel vor
+  Router-RPCs, `restoreTunnel()` stellt ihn wieder her. Passwoerter
+  nur in Prefs `opal_pass`, niemals committen. `collectCandidates`
+  sortiert TCP vor UDP (Freifunk!) + Land-Match.
+- `Brand` — zentrale Farben (GREEN = Rumble-Grün/Markenfarbe,
+  ORANGE = Fokus/Akzent). `TvCursor` in ALLEN Activities
+  (`dispatchKeyEvent`-Hook, MENU-Taste = Mauszeiger).
 - Portierte Cumiland-Infrastruktur: `ProxyManager` (Free-Proxy-Pool,
   SOCKS5/HTTP, Countries, Custom), `ProxyVpnService` (VpnService →
   TUN → LocalSocksRelay → Remote-Proxy; hev-socks5-tunnel.aar),
@@ -83,7 +105,10 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `category.list` → data.items[] mit slug; `category.videos` liefert
   aktuell IMMER leer (Parameter-Problem, ungelöst)
 - `shorts.feed`, `search.autocomplete`
-- Auth (POST form): `user.get_salts`→data.salts[] (Array!),
+- Auth (POST form): `user.get_salts`→data.salts[] (Array!) —
+  **braucht `response_type=session` als Query-Param**, ohne ihn
+  kommt salts:false oder 400. `user.2fa.first_step` (legacy_password,
+  login, password=hashes, redirect_uri) → totp_id = 2FA aktiv.
   `user.login`→data.session, Cookie `u_s=<session>` bei allen Calls
 - `user.subscribe` → Query `api=2`, Form: slug/type(channel|user)/
   action(subscribe|unsubscribe); slug = URL-Segment (/c/X → X)
@@ -103,7 +128,14 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   HTML /playlists/watch-later — ggf. HTML-Fallback nötig).
 - `user.following_list` Response-Shape unbekannt — Parser tolerant.
 - Login/Subscribe/Playlist nur mit echtem Account getestetbar.
+- **OVPN-API-Falle:** `de.blinkt.openvpn.api.ConfirmDialog` braucht
+  `getCallingPackage()` — NUR via `startActivityForResult`
+  (`OvpnManager.REQ_API`=99) starten, `startActivity` ⇒ Dialog
+  finished sofort (sah aus wie „App öffnet sich nicht").
 - Google-Login (OAuth) nicht implementiert — nur user/pass.
+  Offizielle Rumble-App = `com.rumble.battles` v3.25 (Phone-App,
+  16:9-verzerrt auf ATV); APKMirror blockiert per CF+Connection-
+  Reset, apk20.com ist JS-only — Download currently unloesbar.
 - Offizielle Rumble-APK ist Phone-only (16:9-Verzerrung auf ATV) —
   nicht als Referenz nutzbar.
 - Video ohne streams: `is_processing` oder nur-HLS — api=7-Fallback
