@@ -111,4 +111,8 @@ public class Store {
     // Playback-Qualitaet: "auto" oder "1080"/"720"/"480"
     public String quality() { return sp.getString("quality", "auto"); }
     public void setQuality(String q) { sp.edit().putString("quality", q).apply(); }
+
+    // Persistente Geraete-ID (Pairing-deviceID-Fallback)
+    public String deviceId() { return sp.getString("device_id", ""); }
+    public void setDeviceId(String id) { sp.edit().putString("device_id", id).apply(); }
 }

@@ -26,6 +26,7 @@ public class RumbleApi {
     public String username = "";
     public static volatile String lastBlock = null; // gesetzt bei Geo-/Bot-Block
     public volatile String lastSetCookie = null;    // Set-Cookie-Header der letzten Response
+    private final Map<String, String> cookies = new HashMap<>(); // Cookie-Jar (__cf_bm, u_s, a_s)
 
     /** Wird geworfen wenn Rumble den Request regional blockt. */
     public static class GeoBlockedException extends Exception {
@@ -57,7 +58,14 @@ public class RumbleApi {
         c.setRequestProperty("User-Agent", UA);
         c.setRequestProperty("Accept", "application/json");
         c.setRequestProperty("Referer", "https://rumble.com/");
-        if (loggedIn()) c.setRequestProperty("Cookie", "u_s=" + session);
+        if (!cookies.isEmpty()) {
+            StringBuilder cb = new StringBuilder();
+            for (Map.Entry<String, String> e : cookies.entrySet()) {
+                if (cb.length() > 0) cb.append("; ");
+                cb.append(e.getKey()).append('=').append(e.getValue());
+            }
+            c.setRequestProperty("Cookie", cb.toString());
+        }
         byte[] body = null;
         if (post) {
             c.setDoOutput(true);
@@ -72,9 +80,17 @@ public class RumbleApi {
             body = bos.toByteArray();
         }
         int code = c.getResponseCode();
-        // Set-Cookie komplett einsammeln (kann mehrfach vorkommen: __cf_bm, u_s, ...)
-        java.util.List<String> cookies = c.getHeaderFields().get("Set-Cookie");
-        lastSetCookie = cookies == null ? null : android.text.TextUtils.join("; ", cookies);
+        // Set-Cookie einsammeln (kann mehrfach vorkommen: __cf_bm, u_s, a_s, ...)
+        java.util.List<String> cookieList = c.getHeaderFields().get("Set-Cookie");
+        lastSetCookie = cookieList == null ? null : android.text.TextUtils.join("; ", cookieList);
+        if (cookieList != null) {
+            for (String sc : cookieList) {
+                int semi = sc.indexOf(';');
+                String pair = semi > 0 ? sc.substring(0, semi) : sc;
+                int eq = pair.indexOf('=');
+                if (eq > 0) cookies.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+            }
+        }
         InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
         String text = in == null ? "" : new String(readAll(in), "UTF-8");
         c.disconnect();
@@ -212,9 +228,8 @@ public class RumbleApi {
     /** Login: get_salts -> password_hashes -> 2fa.first_step -> user.login.
      *  Gibt Session zurueck. */
     public boolean login(String user, String pass) throws Exception {
-        // response_type=session ist Pflicht (sonst salts:false/400)
-        JSONObject saltsResp = post("user.get_salts",
-                p("username", user, "response_type", "session"));
+        // WICHTIG: KEIN response_type-Param — mit ihm kommt 400/salts:false!
+        JSONObject saltsResp = post("user.get_salts", p("username", user));
         JSONArray salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
         android.util.Log.i("Rumbland", "get_salts -> " + saltsResp);
         if (salts == null || salts.length() < 3) {
@@ -224,16 +239,22 @@ public class RumbleApi {
         }
         String s0 = salts.optString(0), s1 = salts.optString(1), s2 = salts.optString(2);
         String hashes = RumbleHash.loginHashes(pass, s0, s1, s2);
-        // 2FA-Vorabcheck (cocorum-Flow): totp_id vorhanden => 2FA noetig
-        JSONObject fa = post("user.2fa.first_step",
-                p("legacy_password", "1", "login", user, "password", hashes,
-                        "redirect_uri", "https://rumble.com"));
-        if (fa != null && !fa.isNull("totp_id") && !fa.optString("totp_id", "").isEmpty()) {
-            throw new Exception("2FA erforderlich - noch nicht unterstuetzt");
+        // 2FA-Vorabcheck (optional, Fehler nicht fatal — Endpoint evtl. tot)
+        try {
+            JSONObject fa = post("user.2fa.first_step",
+                    p("legacy_password", "1", "login", user, "password", hashes,
+                            "redirect_uri", "https://rumble.com"));
+            if (fa != null && !fa.isNull("totp_id") && !fa.optString("totp_id", "").isEmpty()) {
+                throw new Exception("2FA erforderlich - noch nicht unterstuetzt");
+            }
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("2FA")) throw e;
+            android.util.Log.w("Rumbland", "2fa.first_step fehlgeschlagen (ignoriert)", e);
         }
         JSONObject r = post("user.login", p("username", user, "password_hashes", hashes));
         if (r == null) throw new Exception("Login fehlgeschlagen");
         String sess = r.optString("session", "");
+        if (sess.isEmpty()) sess = cookies.get("u_s"); // Session kommt als Cookie
         if (sess.isEmpty()) throw new Exception("Login fehlgeschlagen (kein Session-Token)");
         session = sess;
         username = user;
@@ -243,12 +264,14 @@ public class RumbleApi {
 
     public void logout() {
         session = ""; username = "";
+        cookies.clear();
         Store.get().clearSession();
     }
 
     public void restoreSession(String sess, String user) {
         session = sess == null ? "" : sess;
         username = user == null ? "" : user;
+        if (!session.isEmpty()) cookies.put("u_s", session);
     }
 
     // ---------- TV-Pairing-Login (roku.link.code_get/code_verify) ----------
@@ -256,6 +279,7 @@ public class RumbleApi {
     /** Holt einen Pairing-Code; liefert data-Objekt (regCode, retryInterval, retryDuration). */
     public JSONObject pairingCodeGet(String deviceId) throws Exception {
         JSONObject r = post("roku.link.code_get", p("deviceID", deviceId));
+        android.util.Log.i("Rumbland", "code_get(" + deviceId + ") -> " + r);
         if (r == null) throw new Exception("Kein Pairing-Code erhalten");
         return r;
     }
@@ -266,17 +290,26 @@ public class RumbleApi {
      */
     public String pairingCodeVerify(String regCode) throws Exception {
         JSONObject r = post("roku.link.code_verify", p("regCode", regCode));
+        android.util.Log.i("Rumbland", "code_verify -> " + r + " | cookie: " + lastSetCookie);
+        // status/message koennen auf root-Ebene oder unter "data" stehen
         JSONObject d = r == null ? null : r.optJSONObject("data");
+        if (d == null && r != null && r.has("status")) d = r;
         if (d == null) throw new Exception("Ungueltige Verify-Antwort");
         String status = d.optString("status", "");
-        if (!"success".equalsIgnoreCase(status)) return status;
-        // Session-Cookie u_s aus Set-Cookie extrahieren
-        String sc = lastSetCookie;
-        String sess = null;
-        if (sc != null) {
-            for (String part : sc.split(";")) {
-                String t = part.trim();
-                if (t.startsWith("u_s=")) { sess = t.substring(4); break; }
+        if (!"success".equalsIgnoreCase(status)) {
+            if ("failure".equalsIgnoreCase(status) && d.has("message"))
+                return "failure: " + d.optString("message");
+            return status;
+        }
+        // Session-Cookie u_s (Cookie-Jar wurde in rawCall aktualisiert)
+        String sess = cookies.get("u_s");
+        if (sess == null || sess.isEmpty()) {
+            String sc = lastSetCookie;
+            if (sc != null) {
+                for (String part : sc.split(";")) {
+                    String t = part.trim();
+                    if (t.startsWith("u_s=")) { sess = t.substring(4); break; }
+                }
             }
         }
         JSONObject user = d.optJSONObject("user");
@@ -286,7 +319,7 @@ public class RumbleApi {
             sess = d.optString("session", "");
         }
         if (sess == null || sess.isEmpty()) throw new Exception("Kein Session-Token in Antwort");
-        android.util.Log.i("Rumbland", "pairing success user=" + uname + " cookie=" + sc);
+        android.util.Log.i("Rumbland", "pairing success user=" + uname + " sess=" + sess);
         session = sess;
         username = uname;
         Store.get().saveSession(sess, uname);

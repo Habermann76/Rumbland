@@ -109,6 +109,13 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `category.list` → data.items[] mit slug; `category.videos` liefert
   aktuell IMMER leer (Parameter-Problem, ungelöst)
 - `shorts.feed`, `search.autocomplete`
+- **Cookie-Jar PFLICHT:** Rumble setzt `__cf_bm` (Cloudflare) bei
+  jeder Response; ohne Ruecksenden kommen Auth-Calls (get_salts,
+  login, code_get) als 400 "invalid username or password" oder
+  "Can't generate code". RumbleApi.cookies mappt alle Set-Cookie,
+  loggedIn() nur noch session-Feld. Login-End-to-End verifiziert:
+  get_salts→RumbleHash(PW md5ex-identisch!)→user.login→u_s Cookie.
+  Salts sind EINMALIG — nach Fehlversuch neue Salts holen!
 - Auth: **service.php verlangt App-UA** ("Rumble/2.12.1") —
   Browser-UA ⇒ 400 "invalid username or password" (Bot-Schutz,
   irreführende Meldung). RumbleApi.UA ist korrekt.
@@ -122,8 +129,11 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   - Password: `login.php?gus=<username>` (GET → Salts-Array) +
     `login.php` POST — funktioniert, aber Body-Felder nicht
     rekonstruiert (nutze Pairing).
-  - `user.get_salts`/`user.login`/`user.2fa.first_step` via
-    service.php sind TOT (salts:false/400) — nicht verwenden.
+  - `user.get_salts`/`user.login` via service.php FUNKTIONIEREN
+    (Password-Login implementiert & verifiziert). **ACHTUNG:**
+    `response_type=session` als Param BRICHT get_salts (400) —
+    weglassen! Salts sind Einmal-Verwendung (nach Fehlversuch neu
+    holen). `user.2fa.first_step` optional, Fehler toleriert.
   - Google-SSO: `auth/api/magic-login?token=` — Token-Herkunft
     (Google Sign-In → Rumble-Tausch) nicht rekonstruiert;
     Pairing deckt Google-Account-Nutzer ab.

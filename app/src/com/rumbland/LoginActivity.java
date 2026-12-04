@@ -199,12 +199,21 @@ public class LoginActivity extends Activity {
         pairCodeTxt.setText("...");
         statusTxt.setText("Pairing-Code wird angefordert...");
         pairing = true;
-        final String deviceId = android.provider.Settings.Secure.getString(
+        String deviceId = android.provider.Settings.Secure.getString(
                 getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+        if (deviceId == null || deviceId.isEmpty()) {
+            // Fallback: persistente ID (ANDROID_ID kann null sein)
+            deviceId = Store.get().deviceId();
+            if (deviceId == null || deviceId.isEmpty()) {
+                deviceId = java.util.UUID.randomUUID().toString().replace("-", "");
+                Store.get().setDeviceId(deviceId);
+            }
+        }
+        final String did = deviceId;
         io.execute(new Runnable() {
             public void run() {
                 try {
-                    final JSONObject d = RumbleApi.get().pairingCodeGet(deviceId);
+                    final JSONObject d = RumbleApi.get().pairingCodeGet(did);
                     final String code = d.optString("regCode", "");
                     final long interval = Math.max(3, d.optLong("retryInterval", 5)) * 1000L;
                     final long duration = Math.max(60, d.optLong("retryDuration", 600)) * 1000L;
@@ -259,9 +268,10 @@ public class LoginActivity extends Activity {
                             }
                         }});
                     } catch (Exception e) {
+                        android.util.Log.w("Rumbland", "pairing verify failed", e);
                         ui.post(new Runnable() { public void run() {
                             if (!pairing) return;
-                            statusTxt.setText("Verbindungsfehler, neuer Versuch ...");
+                            statusTxt.setText("Verbindungsfehler, neuer Versuch ... (" + e.getMessage() + ")");
                             ui.postDelayed(pairPoll, 5000);
                         }});
                     }
