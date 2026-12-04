@@ -19,6 +19,10 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   MSYS_NO_PATHCONV=1, sonst wird der Pfad von Git-Bash verkrueppelt),
   dann `adb shell pm install -r -f /data/local/tmp/Rumbland.apk`
   (`-f` = interner Flash, umgeht /mnt/expand komplett).
+  **Hinweis:** User hat com.rumbland + com.cumiland per
+  `pm move-package` auf den internen Speicher gelegt (Apps starteten
+  nicht mehr vom Expand-Volume) — Updates gehen ohnehin dorthin,
+  `-f` ist nur fuer den Fall_noetig, dass PM den Expand-Pfad waehlt.
   Danach `am force-stop com.rumbland` + Neustart (sonst alte Version).
 - **Start:** `adb shell am start -n com.rumbland/.MainActivity`
 - **UI-Inspection:** `uiautomator dump` + `input keyevent` (20=DOWN,
