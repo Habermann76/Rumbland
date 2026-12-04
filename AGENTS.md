@@ -72,6 +72,11 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   `videoDetails` (neuere Videos nur als HLS).
 - `GeoAuto.ensureTunnel` — bei Geo-Block: Proxy-Tunnel starten
   (VpnService.prepare → Consent nötig beim ersten Mal) + Retry.
+- `Lang` — UI-Sprache ("system"/"de"/"en"), Uebersetzungstabelle
+  ~150 Strings. ALLE sichtbaren Texte ueber `Lang.t(ctx,"key")`
+  (Exception-Klassen: `Lang.t("key")` ohne Context). Auswahl:
+  erster Start (MainActivity, einmalig via `lang_set`-Flag) +
+  Einstellungen → „Sprache" (A_INFO arg="lang").
 - `Store` — SharedPreferences "rumbland": Session, Favoriten (JSON),
   letzte Suchen, Qualitäts-Wunsch. `Store.init(ctx)` in jeder
   Activity.onCreate VOR Nutzung.
