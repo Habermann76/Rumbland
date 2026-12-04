@@ -134,6 +134,9 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
     `response_type=session` als Param BRICHT get_salts (400) —
     weglassen! Salts sind Einmal-Verwendung (nach Fehlversuch neu
     holen). `user.2fa.first_step` optional, Fehler toleriert.
+    **__cf_bm Pflicht:** get_salts OHNE Cookie → 400, ERST der
+    zweite Call mit dem gesetzten __cf_bm-Cookie liefert Salts —
+    Cookie-Jar zwischen Retries BEHALTEN (nicht clearen!).
   - Google-SSO: `auth/api/magic-login?token=` — Token-Herkunft
     (Google Sign-In → Rumble-Tausch) nicht rekonstruiert;
     Pairing deckt Google-Account-Nutzer ab.

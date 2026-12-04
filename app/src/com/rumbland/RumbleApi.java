@@ -229,9 +229,26 @@ public class RumbleApi {
      *  Gibt Session zurueck. */
     public boolean login(String user, String pass) throws Exception {
         // WICHTIG: KEIN response_type-Param — mit ihm kommt 400/salts:false!
-        JSONObject saltsResp = post("user.get_salts", p("username", user));
-        JSONArray salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
-        android.util.Log.i("Rumbland", "get_salts -> " + saltsResp);
+        // Rumble rate-limitet Auth-Calls hart -> bis zu 4 Versuche mit Pause.
+        JSONObject saltsResp = null;
+        JSONArray salts = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            if (attempt > 0) {
+        // __cf_bm muss geeint werden: Versuch 1 liefert 400, Versuch 2
+        // mit dem Cookie aus Versuch 1 liefert Salts -> Jar BEHALTEN.
+                try { Thread.sleep(1500 + attempt * 1500); } catch (InterruptedException ie) {}
+            }
+            try {
+                saltsResp = post("user.get_salts", p("username", user));
+            } catch (Exception e) {
+                android.util.Log.w("Rumbland", "get_salts try" + attempt + " failed", e);
+                saltsResp = null;
+            }
+            android.util.Log.i("Rumbland", "get_salts try" + attempt + " -> " + saltsResp);
+            salts = saltsResp == null ? null : saltsResp.optJSONArray("salts");
+            if (salts != null && salts.length() >= 3) break;
+            salts = null;
+        }
         if (salts == null || salts.length() < 3) {
             // salts kann boolean false sein (unbekannter Account)
             throw new Exception("Keine Salts erhalten"
