@@ -175,6 +175,14 @@ public class PlayerActivity extends Activity implements Player.Listener {
             public int compare(V.Stream a, V.Stream b) { return b.res - a.res; }
         });
 
+        // Globale Qualitaets-Einstellung: ohne Dialog starten
+        String qp = Store.get(this).quality();
+        if (!"ask".equals(qp)) {
+            if ("auto".equals(qp)) { startPlayback(usable.get(0)); return; }
+            V.Stream pick = pickCapped(usable, Integer.parseInt(qp));
+            if (pick != null) { startPlayback(pick); return; }
+        }
+
         String[] labels = new String[usable.size() + 1];
         labels[0] = Lang.t(PlayerActivity.this, "p.auto");
         for (int i = 0; i < usable.size(); i++) {
@@ -330,6 +338,25 @@ public class PlayerActivity extends Activity implements Player.Listener {
         }});
     }
 
+    /** Hoechste Qualitaet <= target (Cap-Semantik); sonst niedrigste. */
+    private V.Stream pickCapped(List<V.Stream> sortedDesc, int target) {
+        V.Stream lowest = null;
+        for (V.Stream s : sortedDesc) {
+            int q = streamRes(s);
+            if (lowest == null || q < streamRes(lowest)) lowest = s;
+            if (q <= target) return s; // Liste absteigend -> erstes Treffer = hoechste
+        }
+        return lowest;
+    }
+
+    private int streamRes(V.Stream s) {
+        if (s.quality != null && s.quality.endsWith("p")) {
+            try { return Integer.parseInt(s.quality.substring(0, s.quality.length() - 1)); }
+            catch (Exception ignore) {}
+        }
+        return s.res;
+    }
+
     /** HLS-Stream: Master-Playlist parsen, Aufloesungen anbieten. */
     private void chooseHls(final List<V.Stream> hls) {
         final V.Stream master = hls.get(0);
@@ -338,6 +365,27 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 final List<String[]> vars = fetchHlsVariants(master.url);
                 ui.post(new Runnable() { public void run() {
                     if (vars == null || vars.isEmpty()) { startPlayback(master); return; }
+                    // Globale Qualitaets-Einstellung: ohne Dialog starten
+                    String qp = Store.get(PlayerActivity.this).quality();
+                    if (!"ask".equals(qp)) {
+                        if ("auto".equals(qp)) { startPlayback(master); return; }
+                        int target = Integer.parseInt(qp);
+                        String[] best = null; int bestRes = -1, lowRes = Integer.MAX_VALUE;
+                        for (String[] v : vars) {
+                            int r = hlsRes(v[0]);
+                            if (r <= target && r > bestRes) { best = v; bestRes = r; }
+                            if (r < lowRes) lowRes = r;
+                        }
+                        if (best == null) {
+                            for (String[] v : vars) if (hlsRes(v[0]) == lowRes) { best = v; break; }
+                        }
+                        if (best != null) {
+                            V.Stream s = new V.Stream();
+                            s.url = best[1]; s.type = "hls"; s.quality = best[0];
+                            startPlayback(s);
+                            return;
+                        }
+                    }
                     final List<V.Stream> picks = new ArrayList<>();
                     picks.add(master); // Auto = ABR
                     String[] labels = new String[vars.size() + 1];
@@ -363,6 +411,12 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 }});
             }
         });
+    }
+
+    private int hlsRes(String label) {
+        String d = label.replaceAll("[^0-9]", "");
+        try { return d.isEmpty() ? 0 : Integer.parseInt(d); }
+        catch (Exception e) { return 0; }
     }
 
     /** Liefert ["1080p", url, ...] aus #EXT-X-STREAM-INF Bloecken. */

@@ -108,8 +108,8 @@ public class Store {
         return out;
     }
 
-    // Playback-Qualitaet: "auto" oder "1080"/"720"/"480"
-    public String quality() { return sp.getString("quality", "auto"); }
+    // Playback-Qualitaet: "ask" (Dialog), "auto" (adaptive) oder "1080"/"720"/"480"/"360"
+    public String quality() { return sp.getString("quality", "ask"); }
     public void setQuality(String q) { sp.edit().putString("quality", q).apply(); }
 
     // Mehr Puffern bei schlechter Leitung/VPN

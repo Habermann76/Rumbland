@@ -42,7 +42,7 @@ public class SettingsActivity extends Activity {
             A_OVPN_API = 5, A_OVPN_PROFILE = 6, A_OPAL_STATUS = 7,
             A_OPAL_PASS = 8, A_OPAL_HOST = 9, A_INFO = 10, A_OPAL_PICK = 11,
             A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14,
-            A_BUFFER = 15, A_VFIT = 16;
+            A_BUFFER = 15, A_VFIT = 16, A_QUALITY = 17;
 
     private final List<Item> items = new ArrayList<>();
     private ListView list;
@@ -161,6 +161,13 @@ public class SettingsActivity extends Activity {
         vf.sub = Lang.t(this, "set.vfit.sub");
         items.add(vf);
 
+        Item qa = new Item();
+        qa.action = A_QUALITY;
+        String q = Store.get(this).quality();
+        qa.title = Lang.t(this, "set.quality") + qualityLabel(q);
+        qa.sub = Lang.t(this, "set.quality.sub");
+        items.add(qa);
+
         // --- OVPN ---
         Item api = new Item();
         api.action = A_OVPN_API;
@@ -267,6 +274,7 @@ public class SettingsActivity extends Activity {
                 Store.get(this).setVideoFit(!Store.get(this).videoFit());
                 rebuild();
                 break;
+            case A_QUALITY: pickQuality(); break;
             case A_OVPN_API:
                 if (ovpn != null) ovpn.requestApiAccess();
                 break;
@@ -343,6 +351,36 @@ public class SettingsActivity extends Activity {
         int idx = 0;
         for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
         AutoGeo.setCountry(this, keys[(idx + 1) % keys.length]);
+    }
+
+    // ---------- Videoqualitaet ----------
+
+    private static final String[] Q_KEYS = {"ask", "auto", "1080", "720", "480", "360"};
+
+    private String qualityLabel(String q) {
+        if ("ask".equals(q)) return Lang.t(this, "set.q.ask");
+        if ("auto".equals(q)) return Lang.t(this, "set.q.auto");
+        return q + "p";
+    }
+
+    /** Dropdown: ask = Dialog bei jedem Video, auto/fest = ohne Nachfrage. */
+    private void pickQuality() {
+        String[] labels = new String[Q_KEYS.length];
+        for (int i = 0; i < Q_KEYS.length; i++) labels[i] = qualityLabel(Q_KEYS[i]);
+        String cur = Store.get(this).quality();
+        int sel = 0;
+        for (int i = 0; i < Q_KEYS.length; i++) if (Q_KEYS[i].equals(cur)) sel = i;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(Lang.t(this, "set.quality"))
+                .setSingleChoiceItems(labels, sel, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        Store.get(SettingsActivity.this).setQuality(Q_KEYS[which]);
+                        d.dismiss();
+                        rebuild();
+                    }
+                })
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
+                .show();
     }
 
     // ---------- Proxy-Auswahl ----------

@@ -209,6 +209,10 @@ public class Lang {
         T.put("set.mode.sub",   new String[]{"Tippen = wechseln (aus/Proxy/VPN/Opal)", "Tap = switch (off/Proxy/VPN/Opal)"});
         T.put("set.country",    new String[]{"Auto-Land: ", "Auto country: "});
         T.put("set.country.sub",new String[]{"Bevorzugtes Land fuer Proxy/VPN", "Preferred country for proxy/VPN"});
+        T.put("set.quality",    new String[]{"Videoqualitaet: ", "Video quality: "});
+        T.put("set.q.ask",      new String[]{"Jedes Mal fragen", "Ask every time"});
+        T.put("set.q.auto",     new String[]{"Auto (adaptive)", "Auto (adaptive)"});
+        T.put("set.quality.sub",new String[]{"Qualitaet festlegen oder jedes Mal waehlen", "Fix quality or pick every time"});
         T.put("set.vfit",       new String[]{"Videoformat: ", "Video format: "});
         T.put("set.vfit.on",    new String[]{"Anpassen (Shorts korrekt)", "Fit (shorts correct)"});
         T.put("set.vfit.off",   new String[]{"Fullscreen (gestreckt)", "Fullscreen (stretched)"});

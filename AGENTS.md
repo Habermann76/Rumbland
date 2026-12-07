@@ -81,9 +81,13 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   erster Start (MainActivity, einmalig via `lang_set`-Flag) +
   Einstellungen → „Sprache" (A_INFO arg="lang").
 - `Store` — SharedPreferences "rumbland": Session, Favoriten (JSON),
-  letzte Suchen, Qualitäts-Wunsch, `buffer_more` (Settings
-  „Pufferung: Max" → ExoPlayer DefaultLoadControl 90s/240s/8s/20s
-  statt Standard — für schlechte Leitungen/VPN). `Store.init(ctx)` in jeder
+  letzte Suchen, `quality` ("ask"=Dialog/jedes Mal, "auto"=adaptive
+  ohne Dialog, "1080"/"720"/"480"/"360"=Cap ohne Dialog — mp4-Pfad
+  pickCapped(), HLS-Pfad Variant-Match in chooseHls), `buffer_more`
+  (Settings „Pufferung: Max" → ExoPlayer DefaultLoadControl
+  90s/240s/8s/20s statt Standard — für schlechte Leitungen/VPN),
+  `video_fit` (Settings „Videoformat" → onVideoSizeChanged zentriert
+  SurfaceView aufs Video-Aspekt, 9:16 = schmale Spalte statt Stretch). `Store.init(ctx)` in jeder
   Activity.onCreate VOR Nutzung.
 - `V` — Video-Modell + tolerante Parser (`fromMedia` für
   media.search/details/subscription_feed, `fromCollection` für
