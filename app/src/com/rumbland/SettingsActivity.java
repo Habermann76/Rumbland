@@ -42,7 +42,7 @@ public class SettingsActivity extends Activity {
             A_OVPN_API = 5, A_OVPN_PROFILE = 6, A_OPAL_STATUS = 7,
             A_OPAL_PASS = 8, A_OPAL_HOST = 9, A_INFO = 10, A_OPAL_PICK = 11,
             A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14,
-            A_BUFFER = 15;
+            A_BUFFER = 15, A_VFIT = 16;
 
     private final List<Item> items = new ArrayList<>();
     private ListView list;
@@ -152,6 +152,15 @@ public class SettingsActivity extends Activity {
         buf.sub = Lang.t(this, "set.buffer.sub");
         items.add(buf);
 
+        Item vf = new Item();
+        vf.action = A_VFIT;
+        boolean fit = Store.get(this).videoFit();
+        vf.title = Lang.t(this, "set.vfit")
+                + (fit ? Lang.t(this, "set.vfit.on") : Lang.t(this, "set.vfit.off"));
+        vf.dot = fit;
+        vf.sub = Lang.t(this, "set.vfit.sub");
+        items.add(vf);
+
         // --- OVPN ---
         Item api = new Item();
         api.action = A_OVPN_API;
@@ -252,6 +261,10 @@ public class SettingsActivity extends Activity {
             case A_COUNTRY: cycleCountry(); break;
             case A_BUFFER:
                 Store.get(this).setBufferMore(!Store.get(this).bufferMore());
+                rebuild();
+                break;
+            case A_VFIT:
+                Store.get(this).setVideoFit(!Store.get(this).videoFit());
                 rebuild();
                 break;
             case A_OVPN_API:

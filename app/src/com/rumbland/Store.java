@@ -116,6 +116,10 @@ public class Store {
     public boolean bufferMore() { return sp.getBoolean("buffer_more", false); }
     public void setBufferMore(boolean on) { sp.edit().putBoolean("buffer_more", on).apply(); }
 
+    // Video-Seitenverhaeltnis anpassen (Shorts/Hochformat ohne Stretch)
+    public boolean videoFit() { return sp.getBoolean("video_fit", true); }
+    public void setVideoFit(boolean on) { sp.edit().putBoolean("video_fit", on).apply(); }
+
     // Persistente Geraete-ID (Pairing-deviceID-Fallback)
     public String deviceId() { return sp.getString("device_id", ""); }
     public void setDeviceId(String id) { sp.edit().putString("device_id", id).apply(); }

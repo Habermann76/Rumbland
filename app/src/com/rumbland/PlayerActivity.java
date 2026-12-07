@@ -24,6 +24,7 @@ import android.widget.Toast;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -477,6 +478,30 @@ public class PlayerActivity extends Activity implements Player.Listener {
             finish();
         }
         updateActionBar();
+    }
+
+    /** Seitenverhaeltnis anpassen: SurfaceView auf Video-Aspekt
+     *  zentrieren (Shorts 9:16 bleiben korrekt statt gestreckt). */
+    public void onVideoSizeChanged(VideoSize vs) {
+        if (surface == null || root == null) return;
+        int vw = vs.width, vh = vs.height;
+        if (vs.unappliedRotationDegrees == 90 || vs.unappliedRotationDegrees == 270) {
+            int t = vw; vw = vh; vh = t;
+        }
+        if (!Store.get(this).videoFit() || vw <= 0 || vh <= 0) {
+            surface.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+            return;
+        }
+        int sw = root.getWidth(), sh = root.getHeight();
+        if (sw <= 0 || sh <= 0) {
+            ui.post(new Runnable() { public void run() { onVideoSizeChanged(vs); }});
+            return;
+        }
+        float scale = Math.min((float) sw / vw, (float) sh / vh);
+        int w = Math.round(vw * scale), h = Math.round(vh * scale);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = Gravity.CENTER;
+        surface.setLayoutParams(lp);
     }
 
     public void onPlayerError(androidx.media3.common.PlaybackException e) {
