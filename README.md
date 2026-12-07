@@ -30,12 +30,37 @@ für mehr Kaffee und L-Theanin.
     funktioniert dort direkt)
 - **Folgen:** sichtbarer Folgen-Button auf Kanal-Seiten +
   Kontextmenü (OK lange drücken), „Folge ich"-Übersicht
-- **Player:** ExoPlayer mit HLS-Qualitätswahl (Auto + 1080p/720p/…),
-  Puffer-Anzeige, GeoBlock-Auto-Tunnel, **Pause-Aktionsleiste**
-  (Kanal / Folgen / Favorit / Watch Later)
+- **Player:** ExoPlayer mit HLS-Qualitätswahl, **adaptive
+  Qualität** (Leitungs-Messung beim Start + Auto-Downgrade bei
+  schwacher Verbindung), Puffer-Anzeige, GeoBlock-Auto-Tunnel,
+  **Pause-Aktionsleiste** (Kanal / Folgen / Favorit / Watch Later)
+- **Videoformat:** Hochformat-Videos (Shorts, 9:16) korrekt
+  proportioniert statt gestreckt — einstellbar
 - **Netzwerk:** Proxy-Tunnel, OpenVPN-Profile (OpenVPN-App),
   GL.iNet-Opal-Router-Steuerung, Auto-Modus (off/Proxy/VPN/Opal)
+- **Einstellungen:** globale Videoqualität (fragen / Auto /
+  1080p–360p), Pufferung Normal/Max für schwache Leitungen,
+  Proxy-Wahl inkl. eigener/Paid-Einträge, Opal-Tunnel-Wahl
 - **Spenden-Dialog** beim Start (wegklickbar)
+
+## Was ist neu in 0.1.7
+
+- **Globale Videoqualität:** neue Einstellung „Videoqualitaet"
+  — „Jedes Mal fragen" (bisheriger Dialog), „Auto (adaptive)"
+  oder feste Stufen 1080p/720p/480p/360p als Obergrenze. Wer den
+  Dialog satt hat, legt die Qualität einmal global fest.
+- **Leitungs-Messung beim Start:** im Auto-Modus misst die App
+  parallel zum Laden der Videodaten die reale Verbindung
+  (~400KB durch den aktiven Proxy/VPN-Tunnel, max 5s) und startet
+  direkt auf der passenden Qualitätsstufe — ≥6Mbit volle Qualität,
+  darunter schrittweise reduzierte Obergrenzen.
+- **Auto-Downgrade bei schwacher Leitung:** puffert ein Video
+  trotz Tunnel-Retries weiter (>12s), senkt der Player die
+  Bitraten-Decke schrittweise (2,5M → 1,2M → 0,6M) und startet
+  dieselbe URL neu — HLS-ABR zieht die niedrigere Variante.
+  Statusanzeige: „Leitung schwach - Qualitaet wird gesenkt...".
+  Pro Video zurückgesetzt, wirkt nur bei Auto (feste Wahlen sind
+  eh Einzelspuren).
 
 ## Was ist neu in 0.1.6
 

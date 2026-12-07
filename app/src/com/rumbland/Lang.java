@@ -260,7 +260,7 @@ public class Lang {
         T.put("set.ovpn.activ", new String[]{"aktiv", "active"});
         T.put("set.ovpn.connecting",new String[]{"Verbinde...", "Connecting..."});
         T.put("set.ovpn.err",   new String[]{"OVPN: ", "OVPN: "});
-        T.put("set.version",    new String[]{"Rumbland 0.1.6", "Rumbland 0.1.6"});
+        T.put("set.version",    new String[]{"Rumbland 0.1.7", "Rumbland 0.1.7"});
 
         // Sprache
         T.put("lang.system",      new String[]{"Automatisch (System)", "Automatic (system)"});
