@@ -45,7 +45,11 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   OK = Play; **OK lange druecken (>550ms) = Kontextmenue**
   (Abspielen/Kanal/Folgen/Favorit/WatchLater).
 - `PlayerActivity` — `media.details` → Qualitaets-Dialog (mp4
- preferred, HLS fallback) → ExoPlayer. DPAD links/rechts = ±10s,
+ preferred, HLS fallback) → ExoPlayer. **Auto-Downgrade:** bei
+ anhaltendem Buffer-Stub (>12s, nach 2 Tunnel-Retries) senkt
+ `qLevel` die Bitraten-Decke (QCAP 2.5M→1.2M→0.6M) via
+ DefaultTrackSelector.setMaxVideoBitrate — wirkt bei HLS-ABR/Auto,
+ feste mp4-URLs sind einzelne Spuren (kein Effekt). DPAD links/rechts = ±10s,
   CENTER = Play/Pause, BACK = Schluss. **Pause → Action-Bar**
   (Weiter/Kanal/Folgen/Favorit/WatchLater/Zu, grell-gruener Fokus);
   ohne Button-Fokus = Seek, OK/RUNTER = in die Leiste, an den

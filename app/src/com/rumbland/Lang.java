@@ -164,6 +164,7 @@ public class Lang {
         // Player
         T.put("p.tunnel",      new String[]{"Tunnel wird aufgebaut - neuer Versuch...", "Tunnel starting - retry..."});
         T.put("p.buffer",      new String[]{"Puffert - Proxy/VPN in den Einstellungen noetig?", "Buffering - proxy/VPN needed in settings?"});
+        T.put("p.lowerq",      new String[]{"Leitung schwach - Qualitaet wird gesenkt...", "Weak connection - lowering quality..."});
         T.put("p.video",       new String[]{"Video", "Video"});
         T.put("p.loading",     new String[]{"Video-Details werden geladen...", "Loading video details..."});
         T.put("p.nostreams",   new String[]{"Keine Streams gefunden", "No streams found"});

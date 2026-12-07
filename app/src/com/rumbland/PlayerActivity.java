@@ -28,6 +28,7 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
@@ -55,7 +56,9 @@ public class PlayerActivity extends Activity implements Player.Listener {
     private ProgressBar pb;
     private boolean controllerVisible = true;
     private int geoRetries;
-    private int stallTried, errCount;
+    private int stallTried, errCount, qDownTried, qLevel;
+    // Bitraten-Decken fuer Auto-Downgrade bei anhaltendem Stall
+    private static final int[] QCAP = {Integer.MAX_VALUE, 2500000, 1200000, 600000};
     private long bufSince;
     private V.Stream curStream;
     private long lastKey = 0;
@@ -67,19 +70,30 @@ public class PlayerActivity extends Activity implements Player.Listener {
         public void run() {
             if (player == null || curStream == null) return;
             if (player.getPlaybackState() == Player.STATE_BUFFERING
-                    && System.currentTimeMillis() - bufSince > 12000
-                    && stallTried < 2) {
-                stallTried++;
-                bufSince = System.currentTimeMillis();
-                int st = GeoAuto.ensureTunnel(PlayerActivity.this);
-                if (st == GeoAuto.STARTED || st == GeoAuto.ALREADY) {
-                    statusTxt.setText(Lang.t(PlayerActivity.this, "p.tunnel"));
+                    && System.currentTimeMillis() - bufSince > 12000) {
+                if (stallTried < 2) {
+                    stallTried++;
+                    bufSince = System.currentTimeMillis();
+                    int st = GeoAuto.ensureTunnel(PlayerActivity.this);
+                    if (st == GeoAuto.STARTED || st == GeoAuto.ALREADY) {
+                        statusTxt.setText(Lang.t(PlayerActivity.this, "p.tunnel"));
+                        ui.postDelayed(new Runnable() { public void run() {
+                            if (player != null) { player.release(); player = null; }
+                            startPlayback(curStream);
+                        }}, 4000);
+                    } else {
+                        statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffer"));
+                    }
+                } else if (qLevel < QCAP.length - 1 && qDownTried < 2) {
+                    // Leitung zu schwach: Qualitaet schrittweise senken
+                    qDownTried++;
+                    qLevel++;
+                    bufSince = System.currentTimeMillis();
+                    statusTxt.setText(Lang.t(PlayerActivity.this, "p.lowerq"));
                     ui.postDelayed(new Runnable() { public void run() {
                         if (player != null) { player.release(); player = null; }
                         startPlayback(curStream);
-                    }}, 4000);
-                } else {
-                    statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffer"));
+                    }}, 500);
                 }
             }
         }
@@ -125,6 +139,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
 
     private void loadDetails() {
         statusTxt.setText(Lang.t(PlayerActivity.this, "p.loading"));
+        qLevel = 0; qDownTried = 0;
         io.execute(new Runnable() {
             public void run() {
                 try {
@@ -488,6 +503,15 @@ public class PlayerActivity extends Activity implements Player.Listener {
 
         ExoPlayer.Builder eb = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(msf);
+        // Auto-Downgrade: Bitraten-Decke deckelt die Track-Auswahl
+        // (wirkt bei HLS-ABR/Auto; feste mp4-URLs sind eh eine Spur)
+        if (qLevel > 0 && qLevel < QCAP.length) {
+            DefaultTrackSelector ts = new DefaultTrackSelector(this);
+            ts.setParameters(ts.buildUponParameters()
+                    .setMaxVideoBitrate(QCAP[qLevel])
+                    .build());
+            eb.setTrackSelector(ts);
+        }
         // Settings-Schalter „schlechte Verbindung": grosserer Puffer,
         // laenger vorpuffern (min 90s, max ~4min, Start nach 8s,
         // Rebuffer 20s). Aus = ExoPlayer-Standard.
