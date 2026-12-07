@@ -41,7 +41,7 @@ public class SettingsActivity extends Activity {
     private static final int A_PROXY = 1, A_ROTATE = 2, A_MODE = 3, A_COUNTRY = 4,
             A_OVPN_API = 5, A_OVPN_PROFILE = 6, A_OPAL_STATUS = 7,
             A_OPAL_PASS = 8, A_OPAL_HOST = 9, A_INFO = 10, A_OPAL_PICK = 11,
-            A_OVPN_PICK = 12;
+            A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14;
 
     private final List<Item> items = new ArrayList<>();
     private ListView list;
@@ -113,6 +113,21 @@ public class SettingsActivity extends Activity {
         rot.action = A_ROTATE; rot.title = Lang.t(this, "set.rotate");
         rot.sub = Lang.t(this, "set.rotate.sub");
         items.add(rot);
+
+        Item pp = new Item();
+        pp.action = A_PROXY_PICK; pp.title = Lang.t(this, "set.proxy.pick");
+        ProxyManager.Proxy act = pm.getActive();
+        pp.sub = act != null ? act.label()
+                + (act.manual ? " " + Lang.t(this, "set.proxy.eigen") : "")
+                : Lang.t(this, "set.proxy.picksub");
+        items.add(pp);
+
+        Item pc = new Item();
+        pc.action = A_PROXY_CUSTOM; pc.title = Lang.t(this, "set.proxy.custom");
+        pc.sub = !pm.getCustomProxiesText().trim().isEmpty()
+                ? Lang.t(this, "set.proxy.custom.y")
+                : Lang.t(this, "set.proxy.custom.n");
+        items.add(pc);
 
         // --- Auto ---
         Item mode = new Item();
@@ -236,6 +251,8 @@ public class SettingsActivity extends Activity {
             case A_OPAL_STATUS: opalStatus(); break;
             case A_OPAL_PICK: opalPick(); break;
             case A_OVPN_PICK: ovpnPick(); break;
+            case A_PROXY_PICK: pickProxy(); break;
+            case A_PROXY_CUSTOM: editCustomProxies(); break;
             case A_OPAL_PASS: opalPassword(); break;
             case A_OPAL_HOST: opalHost(); break;
             case A_INFO:
@@ -299,6 +316,97 @@ public class SettingsActivity extends Activity {
         int idx = 0;
         for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
         AutoGeo.setCountry(this, keys[(idx + 1) % keys.length]);
+    }
+
+    // ---------- Proxy-Auswahl ----------
+
+    /** Dropdown: eigene (paid) zuerst, dann getestete Free-Proxies. */
+    private void pickProxy() {
+        ProxyManager pm = ProxyManager.get(this);
+        pm.ensureLoaded();
+        List<ProxyManager.Proxy> all = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (ProxyManager.Proxy p : pm.getManual())
+            if (seen.add(p.key())) all.add(p);
+        List<ProxyManager.Proxy> work = new ArrayList<>(pm.getWorking());
+        java.util.Collections.sort(work, new java.util.Comparator<ProxyManager.Proxy>() {
+            public int compare(ProxyManager.Proxy a, ProxyManager.Proxy b) {
+                return Long.compare(a.ms <= 0 ? Long.MAX_VALUE : a.ms,
+                                    b.ms <= 0 ? Long.MAX_VALUE : b.ms);
+            }
+        });
+        for (ProxyManager.Proxy p : work)
+            if (seen.add(p.key())) all.add(p);
+        final ProxyManager.Proxy act = pm.getActive();
+        if (all.isEmpty()) {
+            Toast.makeText(this, Lang.t(this, "set.proxy.none"), Toast.LENGTH_SHORT).show();
+            pm.refreshAsync();
+            return;
+        }
+        final int cap = Math.min(all.size(), 60);
+        final List<ProxyManager.Proxy> shown = all.subList(0, cap);
+        String[] names = new String[cap + 2];
+        for (int i = 0; i < cap; i++) {
+            ProxyManager.Proxy p = shown.get(i);
+            boolean isAct = act != null && act.key().equals(p.key());
+            names[i] = (isAct ? "\u25CF " : "   ") + p.label()
+                    + (p.manual ? " " + Lang.t(this, "set.proxy.eigen")
+                                : " (" + p.ms + "ms)")
+                    + (isAct ? " (" + Lang.t(this, "set.ovpn.activ") + ")" : "");
+        }
+        names[cap] = Lang.t(this, "set.proxy.reload");
+        names[cap + 1] = Lang.t(this, "common.cancel");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(Lang.t(this, "set.proxy.pick.title")
+                        + " (" + pm.getWorking().size() + ")")
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        if (w < cap) {
+                            pm.setActive(shown.get(w));
+                            Toast.makeText(SettingsActivity.this,
+                                    shown.get(w).label(), Toast.LENGTH_SHORT).show();
+                            rebuild();
+                        } else if (w == cap) {
+                            pm.refreshAsync();
+                            Toast.makeText(SettingsActivity.this,
+                                    Lang.t(SettingsActivity.this, "set.proxy.reloading"),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    /** eigene/paid Proxies zeilenweise eintragen (mit Auth). */
+    private void editCustomProxies() {
+        final ProxyManager pm = ProxyManager.get(this);
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setText(pm.getCustomProxiesText());
+        et.setHint(Lang.t(this, "set.proxy.custom.hint"));
+        et.setMinLines(4);
+        et.setGravity(Gravity.TOP | Gravity.START);
+        et.setTextColor(Color.WHITE);
+        et.setHintTextColor(Color.GRAY);
+        int pad = (int) (12 * getResources().getDisplayMetrics().density);
+        et.setPadding(pad, pad, pad, pad);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(et);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(Lang.t(this, "set.proxy.custom.title"))
+                .setMessage(Lang.t(this, "set.proxy.custom.msg"))
+                .setView(sv)
+                .setPositiveButton(Lang.t(this, "common.save"),
+                        new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        pm.setCustomProxiesText(et.getText().toString());
+                        Toast.makeText(SettingsActivity.this,
+                                Lang.t(SettingsActivity.this, "set.proxy.custom.saved"),
+                                Toast.LENGTH_SHORT).show();
+                        rebuild();
+                    }
+                })
+                .setNegativeButton(Lang.t(this, "common.cancel"), null)
+                .show();
     }
 
     // ---------- Opal ----------
