@@ -60,7 +60,10 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   HttpURLConnection wird dort soft-geblockt; Code auf
   **rumble.com/pair** eingeben, NICHT /tv!).
 - `SettingsActivity` — eine Zeile = eine Aktion (ADHS-tauglich),
-  Status als Unterzeile. Proxy-Tunnel an/aus, Rotieren, Auto-Modus
+  Status als Unterzeile. Proxy-Tunnel an/aus, Rotieren, **Proxy-
+  Dropdown** (`pickProxy`: eigene zuerst, dann Free sortiert nach
+  Latenz, `ProxyManager.setActive`), **Eigene-Proxies-Eingabe**
+  (`editCustomProxies`, paid-faehig mit Auth), Auto-Modus
   (off/proxy/vpn/opal), Auto-Land, OVPN-Profil-Waehler (Dialog,
   Opal-Vorbild), Opal-Status/-Passwort/-Adresse/-Tunnel-Waehler.
   **Gruener Punkt (`Item.dot` → `Brand.GREEN`-Titel) markiert die
