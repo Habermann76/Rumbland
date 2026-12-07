@@ -236,6 +236,14 @@ public class Lang {
         T.put("set.opal.picksub",new String[]{"Exit-Server auf dem Router auswaehlen", "Pick exit server on the router"});
         T.put("set.opal.pass",  new String[]{"Opal: Passwort setzen", "Opal: set password"});
         T.put("set.opal.host",  new String[]{"Opal: Router-Adresse", "Opal: router address"});
+        T.put("set.update",     new String[]{"Update pruefen", "Check for updates"});
+        T.put("set.update.sub", new String[]{"GitHub-Release: laden + installieren", "GitHub release: download + install"});
+        T.put("upd.title",      new String[]{"Update verfuegbar", "Update available"});
+        T.put("upd.checking",   new String[]{"Pruefe auf Updates...", "Checking for updates..."});
+        T.put("upd.dl",         new String[]{"Lade Update herunter...", "Downloading update..."});
+        T.put("upd.install",    new String[]{"Herunterladen & Installieren", "Download & Install"});
+        T.put("upd.none",       new String[]{"du bist aktuell", "you are up to date"});
+        T.put("upd.fail",       new String[]{"Update-Check fehlgeschlagen", "Update check failed"});
         T.put("set.lang",       new String[]{"Sprache", "Language"});
         T.put("set.info",       new String[]{"Rumble-Client fuer Android TV", "Rumble client for Android TV"});
         T.put("set.opal.pw.title",new String[]{"Opal-Passwort", "Opal password"});

@@ -98,7 +98,18 @@ public class MainActivity extends Activity {
                 if (!isFinishing()) DonateDialog.show(MainActivity.this);
             }
         }, 2000);
+        // Update-Check beim Start (auto: nur Dialog wenn was Neues)
+        new android.os.Handler(getMainLooper()).postDelayed(new Runnable() {
+            public void run() {
+                if (!isFinishing() && !isDestroyed() && !updateChecked) {
+                    updateChecked = true;
+                    SettingsActivity.checkUpdate(MainActivity.this, true);
+                }
+            }
+        }, 5000);
     }
+
+    private static boolean updateChecked = false;
 
     @Override protected void onResume() {
         super.onResume();

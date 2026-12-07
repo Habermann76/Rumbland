@@ -42,7 +42,7 @@ public class SettingsActivity extends Activity {
             A_OVPN_API = 5, A_OVPN_PROFILE = 6, A_OPAL_STATUS = 7,
             A_OPAL_PASS = 8, A_OPAL_HOST = 9, A_INFO = 10, A_OPAL_PICK = 11,
             A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14,
-            A_BUFFER = 15, A_VFIT = 16, A_QUALITY = 17;
+            A_BUFFER = 15, A_VFIT = 16, A_QUALITY = 17, A_UPDATE = 18;
 
     private final List<Item> items = new ArrayList<>();
     private ListView list;
@@ -239,6 +239,12 @@ public class SettingsActivity extends Activity {
         li.title = Lang.t(this, "lang.settings") + Lang.label(this);
         items.add(li);
 
+        Item upd = new Item();
+        upd.action = A_UPDATE;
+        upd.title = Lang.t(this, "set.update");
+        upd.sub = Lang.t(this, "set.update.sub");
+        items.add(upd);
+
         Item info = new Item();
         info.action = A_INFO; info.enabled = false;
         info.title = "Rumbland " + appVersion();
@@ -275,6 +281,7 @@ public class SettingsActivity extends Activity {
                 rebuild();
                 break;
             case A_QUALITY: pickQuality(); break;
+            case A_UPDATE: checkUpdate(SettingsActivity.this, false); break;
             case A_OVPN_API:
                 if (ovpn != null) ovpn.requestApiAccess();
                 break;
@@ -295,6 +302,64 @@ public class SettingsActivity extends Activity {
                 else showInfo(it.arg);
                 break;
         }
+    }
+
+    // ---------- Update ----------
+
+    static void checkUpdate(final android.app.Activity act, boolean auto) {
+        final String cur = UpdateChecker.versionName(act);
+        final android.app.ProgressDialog pd = new android.app.ProgressDialog(act);
+        pd.setMessage(Lang.t(act, "upd.checking"));
+        pd.setCancelable(false);
+        pd.show();
+        UpdateChecker.checkLatest(act, new UpdateChecker.Result() {
+            public void onResult(final String latest, final String url) {
+                act.runOnUiThread(new Runnable() { public void run() {
+                    pd.dismiss();
+                    if (latest == null) {
+                        if (!auto) Toast.makeText(act, Lang.t(act, "upd.fail"), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (!UpdateChecker.isNewer(latest, cur)) {
+                        if (!auto) new android.app.AlertDialog.Builder(act)
+                                .setTitle(Lang.t(act, "upd.title"))
+                                .setMessage(cur + " = " + Lang.t(act, "upd.none") + " (" + latest + ")")
+                                .setPositiveButton(Lang.t(act, "common.ok"), null).show();
+                        return;
+                    }
+                    new android.app.AlertDialog.Builder(act)
+                            .setTitle(Lang.t(act, "upd.title"))
+                            .setMessage(cur + " -> " + latest)
+                            .setPositiveButton(Lang.t(act, "upd.install"), new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) { downloadAndInstall(act, url); }
+                            })
+                            .setNegativeButton(Lang.t(act, "common.cancel"), null).show();
+                }});
+            }
+        });
+    }
+
+    private static void downloadAndInstall(final android.app.Activity act, final String url) {
+        final android.app.ProgressDialog pd = new android.app.ProgressDialog(act);
+        pd.setMessage(Lang.t(act, "upd.dl"));
+        pd.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        pd.setMax(100);
+        pd.setCancelable(false);
+        pd.show();
+        new Thread(new Runnable() { public void run() {
+            final boolean ok = UpdateChecker.download(act, url, new UpdateChecker.Progress() {
+                public void onProgress(final long done, final long total) {
+                    act.runOnUiThread(new Runnable() { public void run() {
+                        if (total > 0) { pd.setProgress((int) (done * 100 / total)); }
+                    }});
+                }
+            });
+            act.runOnUiThread(new Runnable() { public void run() {
+                pd.dismiss();
+                if (ok) UpdateChecker.install(act);
+                else Toast.makeText(act, Lang.t(act, "upd.fail"), Toast.LENGTH_LONG).show();
+            }});
+        }}).start();
     }
 
     private void showInfo(String topic) {
