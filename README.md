@@ -37,6 +37,27 @@ für mehr Kaffee und L-Theanin.
   GL.iNet-Opal-Router-Steuerung, Auto-Modus (off/Proxy/VPN/Opal)
 - **Spenden-Dialog** beim Start (wegklickbar)
 
+## Was ist neu in 0.1.6
+
+- **„Folge ich" repariert:** Gefollowte Kanäle liessen sich nicht
+  öffnen („Video collection not found") — die API liefert dort
+  nackte Zahlen-IDs, die korrekte Collection-ID lautet `_c<id>`.
+  Parser bildet das jetzt automatisch.
+- **Videos starten wirklich ab:** `media.details` lieferte für
+  Videos nur ~6-MB-Teaser-mp4s — der Player „spielte" die in
+  Sekunden ab und schloss sich. Jetzt wird der echte
+  **HLS-Stream** (`api=7`, 360p/720p/1080p-Varianten) bevorzugt;
+  mp4 bleibt nur Fallback. Der Qualitätsdialog zeigt die HLS-Stufen.
+- **Videoformat einstellbar:** Hochformat-Videos (Shorts, 9:16)
+  werden nicht mehr auf 16:9 gestreckt — neue Einstellung
+  „Videoformat: Anpassen (Shorts korrekt)" zeigt sie als schmale,
+  korrekt proportionierte Spalte; „Fullscreen (gestreckt)" stellt
+  das alte Verhalten wieder her.
+- **Pufferung für schlechte Leitungen:** neue Einstellung
+  „Pufferung: Max - schlechte Leitung" aktiviert einen grossen
+  ExoPlayer-Puffer (90s–4min, laengeres Vorpuffern) — weniger
+  Ruckler bei freiem WLAN/VPN, etwas laengere Startzeit.
+
 ## Installation
 
 Debug-APK: `Rumbland.apk` im Repo-Root (Release-Assets zusätzlich).
