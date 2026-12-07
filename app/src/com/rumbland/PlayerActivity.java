@@ -142,12 +142,27 @@ public class PlayerActivity extends Activity implements Player.Listener {
         qLevel = 0; qDownTried = 0;
         io.execute(new Runnable() {
             public void run() {
+                // Auto-Modus: Leitung parallel zum Details-Fetch messen
+                // und den Start-Level vorab setzen (kein Downgrade-
+                // Zirkus mehr noetig)
+                final int[] bw = new int[]{-1};
+                Thread bwT = null;
+                if ("auto".equals(Store.get(PlayerActivity.this).quality())) {
+                    bwT = new Thread(new Runnable() {
+                        public void run() { bw[0] = measureBandwidth(); }
+                    });
+                    bwT.start();
+                }
                 try {
                     JSONObject d = RumbleApi.get().videoDetails(fid);
                     V v = V.fromMedia(d);
                     currentV = v;
                     final List<V.Stream> streams = v.streams;
                     if (streams.isEmpty()) throw new Exception(Lang.t(PlayerActivity.this, "p.nostreams"));
+                    if (bwT != null) {
+                        try { bwT.join(6000); } catch (InterruptedException ig) {}
+                        if (bw[0] >= 0) qLevel = bw[0];
+                    }
                     ui.post(new Runnable() { public void run() { chooseQuality(streams); }});
                 } catch (Exception e) {
                     if (e instanceof RumbleApi.GeoBlockedException && geoRetries < 2) {
@@ -426,6 +441,39 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 }});
             }
         });
+    }
+
+    /** Schneller Leitungs-Test (max ~400KB/~5s) -> QCAP-Level.
+     *  Laeuft durch den aktiven Proxy/VPN-Tunnel (VpnService routet
+     *  allen Traffic) = misst den echten Pfad. */
+    private int measureBandwidth() {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(
+                    "https://speed.cloudflare.com/__down?bytes=400000").openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(5000);
+            c.setRequestProperty("User-Agent", "Rumble/2.12.1 (Android)");
+            long t0 = System.currentTimeMillis();
+            java.io.InputStream in = c.getInputStream();
+            byte[] buf = new byte[16384];
+            long total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0 && total < 400000
+                    && System.currentTimeMillis() - t0 < 5000) total += n;
+            in.close();
+            double secs = (System.currentTimeMillis() - t0) / 1000.0;
+            if (secs <= 0.2 || total < 50000) return 3;
+            double mbps = total * 8.0 / secs / 1000000.0;
+            if (mbps >= 6.0) return 0;
+            if (mbps >= 2.5) return 1;
+            if (mbps >= 1.0) return 2;
+            return 3;
+        } catch (Exception e) {
+            return 1; // Test ungueltig -> konservativ, nicht strafen
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private int hlsRes(String label) {
