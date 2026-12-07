@@ -41,7 +41,21 @@ für mehr Kaffee und L-Theanin.
 - **Einstellungen:** globale Videoqualität (fragen / Auto /
   1080p–360p), Pufferung Normal/Max für schwache Leitungen,
   Proxy-Wahl inkl. eigener/Paid-Einträge, Opal-Tunnel-Wahl
+- **Update-System:** automatischer Check gegen GitHub-Releases beim
+  Start + Button in den Einstellungen — Download und Installation
+  direkt aus der App
 - **Spenden-Dialog** beim Start (wegklickbar)
+
+## Was ist neu in 0.1.8
+
+- **Self-Update:** Die App prüft beim Start automatisch das neueste
+  GitHub-Release — ist eine neue Version da, erscheint ein Dialog
+  mit „Herunterladen & Installieren". Die APK wird direkt in der App
+  geladen und über den System-Installer installiert (einmalig ist
+  „Unbekannte Apps installieren" zu erlauben). Der gleiche Check ist
+  jederzeit manuell über Einstellungen → „Update pruefen" möglich;
+  dort erscheint auch die Meldung „du bist aktuell", wenn nichts
+  Neues vorliegt. Kein Umweg über Browser oder Datei-Manager mehr.
 
 ## Was ist neu in 0.1.7
 
