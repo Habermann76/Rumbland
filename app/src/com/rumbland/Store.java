@@ -112,6 +112,10 @@ public class Store {
     public String quality() { return sp.getString("quality", "auto"); }
     public void setQuality(String q) { sp.edit().putString("quality", q).apply(); }
 
+    // Mehr Puffern bei schlechter Leitung/VPN
+    public boolean bufferMore() { return sp.getBoolean("buffer_more", false); }
+    public void setBufferMore(boolean on) { sp.edit().putBoolean("buffer_more", on).apply(); }
+
     // Persistente Geraete-ID (Pairing-deviceID-Fallback)
     public String deviceId() { return sp.getString("device_id", ""); }
     public void setDeviceId(String id) { sp.edit().putString("device_id", id).apply(); }

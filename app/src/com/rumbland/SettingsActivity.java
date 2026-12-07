@@ -41,7 +41,8 @@ public class SettingsActivity extends Activity {
     private static final int A_PROXY = 1, A_ROTATE = 2, A_MODE = 3, A_COUNTRY = 4,
             A_OVPN_API = 5, A_OVPN_PROFILE = 6, A_OPAL_STATUS = 7,
             A_OPAL_PASS = 8, A_OPAL_HOST = 9, A_INFO = 10, A_OPAL_PICK = 11,
-            A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14;
+            A_OVPN_PICK = 12, A_PROXY_PICK = 13, A_PROXY_CUSTOM = 14,
+            A_BUFFER = 15;
 
     private final List<Item> items = new ArrayList<>();
     private ListView list;
@@ -142,6 +143,15 @@ public class SettingsActivity extends Activity {
         land.sub = Lang.t(this, "set.country.sub");
         items.add(land);
 
+        Item buf = new Item();
+        buf.action = A_BUFFER;
+        boolean bm = Store.get(this).bufferMore();
+        buf.title = Lang.t(this, "set.buffer")
+                + (bm ? Lang.t(this, "set.buffer.on") : Lang.t(this, "set.buffer.off"));
+        buf.dot = bm;
+        buf.sub = Lang.t(this, "set.buffer.sub");
+        items.add(buf);
+
         // --- OVPN ---
         Item api = new Item();
         api.action = A_OVPN_API;
@@ -240,6 +250,10 @@ public class SettingsActivity extends Activity {
                 break;
             case A_MODE: cycleMode(); break;
             case A_COUNTRY: cycleCountry(); break;
+            case A_BUFFER:
+                Store.get(this).setBufferMore(!Store.get(this).bufferMore());
+                rebuild();
+                break;
             case A_OVPN_API:
                 if (ovpn != null) ovpn.requestApiAccess();
                 break;

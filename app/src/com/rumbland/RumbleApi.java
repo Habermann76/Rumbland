@@ -306,13 +306,29 @@ public class RumbleApi {
         JSONObject hit = DETAILS.remove(fid);
         if (hit != null) return hit;
         JSONObject d = call("media.details", p("id", fid));
-        // Neuere/videos nur als HLS: Default-API liefert data:null -> api=7
-        JSONArray vids = d == null ? null : d.optJSONArray("videos");
-        if (vids == null || vids.length() == 0) {
+        // api=7 liefert den echten HLS-Stream; die mp4-Eintraege der
+        // Default-API sind nur ~6MB-Teaser (Ende nach Sekunden ->
+        // STATE_ENDED -> Player schliesst sich). HLS bevorzugen,
+        // mp4 nur als Fallback wenn api=7 nichts liefert.
+        try {
             JSONObject d7 = call("media.details", p("api", "7", "id", fid));
             JSONArray v7 = d7 == null ? null : d7.optJSONArray("videos");
-            if (v7 != null && v7.length() > 0) return d7;
-        }
+            if (v7 != null && v7.length() > 0) {
+                boolean hasHls = false;
+                for (int i = 0; i < v7.length(); i++) {
+                    JSONObject s = v7.optJSONObject(i);
+                    if (s != null && (s.optString("type", "").contains("hls")
+                            || s.optString("url", "").contains(".m3u8"))) { hasHls = true; break; }
+                }
+                if (hasHls) {
+                    if (d != null) {
+                        try { d.put("videos", v7); } catch (Exception ignore) {}
+                        return d;
+                    }
+                    return d7;
+                }
+            }
+        } catch (Exception ignore) {}
         return d;
     }
 

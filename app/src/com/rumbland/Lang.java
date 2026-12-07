@@ -209,6 +209,10 @@ public class Lang {
         T.put("set.mode.sub",   new String[]{"Tippen = wechseln (aus/Proxy/VPN/Opal)", "Tap = switch (off/Proxy/VPN/Opal)"});
         T.put("set.country",    new String[]{"Auto-Land: ", "Auto country: "});
         T.put("set.country.sub",new String[]{"Bevorzugtes Land fuer Proxy/VPN", "Preferred country for proxy/VPN"});
+        T.put("set.buffer",     new String[]{"Pufferung: ", "Buffering: "});
+        T.put("set.buffer.on",  new String[]{"Max - schlechte Leitung", "Max - bad connection"});
+        T.put("set.buffer.off", new String[]{"Normal", "Normal"});
+        T.put("set.buffer.sub", new String[]{"Tippen = umschalten (mehr Vorpuffer = weniger Ruckler)", "Tap = toggle (more prebuffer = fewer stalls)"});
         T.put("set.ovpn.api",   new String[]{"OpenVPN: API-Zugriff", "OpenVPN: API access"});
         T.put("set.ovpn.api.y", new String[]{"Erlaubt - Profiles nutzbar", "Allowed - profiles usable"});
         T.put("set.ovpn.api.n", new String[]{"Einmalig in OpenVPN-App bestaetigen", "Confirm once in OpenVPN app"});

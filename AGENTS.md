@@ -81,7 +81,9 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   erster Start (MainActivity, einmalig via `lang_set`-Flag) +
   Einstellungen → „Sprache" (A_INFO arg="lang").
 - `Store` — SharedPreferences "rumbland": Session, Favoriten (JSON),
-  letzte Suchen, Qualitäts-Wunsch. `Store.init(ctx)` in jeder
+  letzte Suchen, Qualitäts-Wunsch, `buffer_more` (Settings
+  „Pufferung: Max" → ExoPlayer DefaultLoadControl 90s/240s/8s/20s
+  statt Standard — für schlechte Leitungen/VPN). `Store.init(ctx)` in jeder
   Activity.onCreate VOR Nutzung.
 - `V` — Video-Modell + tolerante Parser (`fromMedia` für
   media.search/details/subscription_feed, `fromCollection` für
@@ -108,8 +110,13 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 
 - `media.search&query=&limit=&offset=` → data.items[] (videos[]
   mit mp4-Qualitäten, by{} = Kanal mit synthetic_id)
-- `media.details&id=<fid>` → data mit videos[] + by; **api=7**
-  liefert HLS für neuere Videos (Default liefert data:null!)
+- `media.details&id=<fid>` → data mit videos[] + by; **WICHTIG:**
+  die mp4-Eintraege der Default-API sind nur ~6MB-Teaser (Ende nach
+  Sekunden -> STATE_ENDED -> Player schliesst sich = „startet kein
+  Video")! `api=7` liefert den echten HLS-Stream (live-hls-dvr
+  Master-Playlist, 360p/720p/1080p-Varianten). videoDetails() holt
+  api=7 IMMER und ersetzt videos[] sobald HLS drin ist; mp4 nur
+  Fallback wenn api=7 nichts liefert.
 - `video_collection.videos&id=<_c…|_u…|_synthetic>&limit=&offset=`
   → Kanal-/User-Videos (items leichtgewichtig: id=fid, permalink_id,
   KEIN by, KEIN streams → per media.details nachladen)

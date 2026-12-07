@@ -26,6 +26,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
@@ -430,9 +431,17 @@ public class PlayerActivity extends Activity implements Player.Listener {
                 .setMimeType(isHls(s) ? MimeTypes.APPLICATION_M3U8 : null)
                 .build();
 
-        player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(msf)
-                .build();
+        ExoPlayer.Builder eb = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(msf);
+        // Settings-Schalter „schlechte Verbindung": grosserer Puffer,
+        // laenger vorpuffern (min 90s, max ~4min, Start nach 8s,
+        // Rebuffer 20s). Aus = ExoPlayer-Standard.
+        if (Store.get(this).bufferMore()) {
+            eb.setLoadControl(new DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(90000, 240000, 8000, 20000)
+                    .build());
+        }
+        player = eb.build();
         player.setVideoSurfaceView(surface);
         player.setMediaItem(item);
         player.prepare();
