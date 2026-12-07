@@ -84,7 +84,7 @@ public class PlayerActivity extends Activity implements Player.Listener {
                     } else {
                         statusTxt.setText(Lang.t(PlayerActivity.this, "p.buffer"));
                     }
-                } else if (qLevel < QCAP.length - 1 && qDownTried < 2) {
+                } else if (qLevel < QCAP.length - 1 && qDownTried < QCAP.length - 1) {
                     // Leitung zu schwach: Qualitaet schrittweise senken
                     qDownTried++;
                     qLevel++;
