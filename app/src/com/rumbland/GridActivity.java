@@ -318,7 +318,11 @@ public class GridActivity extends Activity {
                                 c.title = o.optString("title", o.optString("name", o.optString("slug", "")));
                                 c.thumb = o.optString("thumb", o.optString("thumbnail", ""));
                                 c.channelName = c.title;
-                                c.channelCollId = o.optString("id", o.optString("collection_id", ""));
+                                // following_list liefert nackte numerische
+                                // Channel-IDs -> Collection-Id ist _c<id>
+                                String cid0 = o.optString("id", o.optString("collection_id", ""));
+                                if (o.optString("type", "channel").equals("channel") && cid0.matches("\\d+")) cid0 = "_c" + cid0;
+                                c.channelCollId = cid0;
                                 if (c.channelCollId.isEmpty()) {
                                     String sid = o.optString("synthetic_id", "");
                                     if (!sid.isEmpty()) c.channelCollId = "_" + sid;

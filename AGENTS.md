@@ -178,7 +178,12 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
 - `playlist.add_video`/`delete_video` → playlist_id=watch-later,
   video_id=<fid>; `playlist.get&playlist_id=watch-later` (ungetestet)
 - `user.subscription_feed&api=7&limit&offset&options=video.full`
-- `user.following_list` (401 ohne Login; Response-Shape unbekannt)
+- `user.following_list` (401 ohne Login) → data.items[] mit
+  `{id:<nackte Zahl>, name, description, thumb, type:"channel"|"user",
+  following}` — KEIN slug/url/synthetic_id. Collection-Id muss als
+  `_c<id>` gebildet werden (Parser in GridActivity "following" macht
+  das; `video_collection.videos&id=<nackte Zahl>` → „Video collection
+  not found"!). User-Typ evtl. `_u…`-Scheme, ungetestet.
 - **KEIN Cloudflare auf service.php** — Kodi-Addon Scraped HTML,
   wir nicht. Website rumble.com hat CF-Challenge → WebScrape
   aktuell NICHT implementiert (Streams gibt's eh nur via API).
@@ -189,7 +194,8 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   WebScrape oder andere Endpoint-Variante nachrüsten.
 - `playlist.get` für Watch-Later-Liste ungetestet (Kodi scrapped
   HTML /playlists/watch-later — ggf. HTML-Fallback nötig).
-- `user.following_list` Response-Shape unbekannt — Parser tolerant.
+- ~~`user.following_list` Response-Shape unbekannt~~ — geklaert
+  (siehe API-Sektion): nackte numerische IDs, `_c<id>` noetig.
 - Login/Subscribe/Playlist nur mit echtem Account getestetbar.
 - **OVPN-API-Falle:** `de.blinkt.openvpn.api.ConfirmDialog` braucht
   `getCallingPackage()` — NUR via `startActivityForResult`
