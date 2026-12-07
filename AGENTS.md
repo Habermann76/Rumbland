@@ -226,3 +226,10 @@ Repo: Habermann76/Rumbland (privat). Package: `com.rumbland`.
   nicht als Referenz nutzbar.
 - Video ohne streams: `is_processing` oder nur-HLS — api=7-Fallback
   in videoDetails abgedeckt; Player zeigt Fehler + retry.
+- `UpdateChecker`/`UpdateProvider` — Self-Update via GitHub-Releases:
+  Check beim App-Start (5s, einmalig pro Prozess, nur Dialog bei
+  neuem Tag) + Einstellungen → „Update pruefen". APK-Download in
+  cacheDir, Install via eigenem ContentProvider (kein androidx
+  FileProvider noetig) + REQUEST_INSTALL_PACKAGES; fehlt die
+  Unknown-Sources-Erlaubnis → Settings-Intent. Repo muss public
+  sein (api.github.com/releases/latest ohne Auth).
