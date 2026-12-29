@@ -1,4 +1,18 @@
 # Rumbland
+<!-- bilingual-overview -->
+
+> 🇩🇪 **Deutsch & 🇬🇧 English**
+>
+> 🇩🇪 **Rumbland** ist ein eigenständiger Rumble-Client für Android TV — gebaut, weil die offizielle App auf dem Fernseher ungefähr so nutzbar war wie eine Fernbedienung ohne Batterien. Entstanden beim Wrestling-Schauen mit einer guten Freundin, gewachsen zu einer echten TV-App.
+>
+> 🇬🇧 **Rumbland** is a standalone Rumble client for Android TV — built because the official app on a TV was about as usable as a remote without batteries. It started as a way to watch wrestling with a good friend and grew into a proper TV app.
+>
+> 🇩🇪 **Vorteile auf einen Blick:** ✅ D-Pad-/Fokus-Navigation für die Fernbedienung · ✅ Login per Benutzername+Passwort *oder* Pairing-Code (kein Tippen auf dem TV!) · ✅ Folgen, Favoriten & Watch Later · ✅ ExoPlayer mit adaptiver Qualität — misst die Leitung und senkt bei schwachem Netz selbst die Stufe, statt zu ruckeln · ✅ Proxy-/VPN-/Router-Tunnel gegen GeoBlocks, Hochformat (Shorts) korrekt statt gestreckt · ✅ Self-Update direkt aus der App.
+>
+> 🇬🇧 **Benefits at a glance:** ✅ Remote-friendly focus navigation · ✅ Login with username+password *or* pairing code (no typing on TV!) · ✅ Follow, favourites & watch later · ✅ ExoPlayer with adaptive quality — it measures your connection and steps down itself instead of stuttering · ✅ Proxy/VPN/router tunnel against geo-blocks, portrait videos shown correctly instead of stretched · ✅ Self-update straight from inside the app.
+>
+> 💛 *Kostenlos & Donationware — ein Kaffee auf [Ko-fi](https://ko-fi.com/Habermann76) hält die Iteration am Laufen.*
+
 
 Ein kleiner, eigenständiger **Rumble-Client für Android TV** —
 gebaut, weil die offizielle App auf dem Fernseher nicht tragbar war.
