@@ -1,5 +1,7 @@
 # Rumbland
 <!-- bilingual-overview -->
+> 🇬🇧 **Full English version:** [README_EN.md](README_EN.md)
+
 
 > 🇩🇪 **Deutsch & 🇬🇧 English**
 >
